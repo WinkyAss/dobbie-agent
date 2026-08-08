@@ -123,7 +123,7 @@ tail -f ~/.hermes/logs/update.log
 hermes version
 ```
 
-与 [GitHub releases 页面](https://github.com/NousResearch/hermes-agent/releases) 上的最新版本进行比较。
+与 [GitHub releases 页面](https://github.com/NousResearch/dobbie-agent/releases) 上的最新版本进行比较。
 
 ### 从消息平台更新
 
@@ -140,7 +140,7 @@ hermes version
 如果你是手动安装的（未使用快速安装脚本）：
 
 ```bash
-cd /path/to/hermes-agent
+cd /path/to/dobbie-agent
 export VIRTUAL_ENV="$(pwd)/venv"
 
 # Pull latest code
@@ -159,7 +159,7 @@ hermes config migrate   # Interactively add any missing options
 如果更新引入了问题，可以回滚到之前的版本：
 
 ```bash
-cd /path/to/hermes-agent
+cd /path/to/dobbie-agent
 
 # List recent versions
 git log --oneline -10
@@ -189,10 +189,10 @@ uv pip install -e ".[all]"
 
 ```bash
 # Update the flake input
-nix flake update hermes-agent
+nix flake update dobbie-agent
 
 # Or rebuild with the latest
-nix profile upgrade hermes-agent
+nix profile upgrade dobbie-agent
 ```
 
 Nix 安装是不可变的 — 回滚由 Nix 的 generation 系统处理：
@@ -217,7 +217,7 @@ hermes uninstall
 
 ```bash
 rm -f ~/.local/bin/hermes
-rm -rf /path/to/hermes-agent
+rm -rf /path/to/dobbie-agent
 rm -rf ~/.hermes            # 可选 — 如计划重新安装则保留
 ```
 

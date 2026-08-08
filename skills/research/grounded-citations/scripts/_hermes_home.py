@@ -1,10 +1,10 @@
-"""Resolve HERMES_HOME for standalone skill scripts.
+"""Resolve DOBBIE_HOME for standalone skill scripts.
 
-Skill scripts may run outside the Hermes process (system Python, nix env,
-CI) where ``hermes_constants`` is not importable.  This module provides the
-same ``get_hermes_home()`` contract without requiring it on ``sys.path``.
+Skill scripts may run outside the dobbie process (system Python, nix env,
+CI) where ``dobbie_constants`` is not importable.  This module provides the
+same ``get_dobbie_home()`` contract without requiring it on ``sys.path``.
 
-When ``hermes_constants`` IS available it is used directly so profile
+When ``dobbie_constants`` IS available it is used directly so profile
 resolution and any future enhancements are picked up automatically.
 """
 
@@ -14,10 +14,10 @@ import os
 from pathlib import Path
 
 try:
-    from hermes_constants import get_hermes_home as get_hermes_home
+    from dobbie_constants import get_dobbie_home as get_dobbie_home
 except (ModuleNotFoundError, ImportError):
 
-    def get_hermes_home() -> Path:
-        """Return the Hermes home directory (default: ``~/.hermes``)."""
-        val = os.environ.get("HERMES_HOME", "").strip()
-        return Path(val) if val else Path.home() / ".hermes"
+    def get_dobbie_home() -> Path:
+        """Return the dobbie home directory (default: ``~/.dobbie``)."""
+        val = os.environ.get("DOBBIE_HOME", "").strip()
+        return Path(val) if val else Path.home() / ".dobbie"

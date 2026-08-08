@@ -51,7 +51,7 @@ This page is the top-level map of Hermes Agent internals. Use it to orient yours
 ## Directory Structure
 
 ```text
-hermes-agent/
+dobbie-agent/
 ├── run_agent.py              # AIAgent — core conversation loop (large file)
 ├── cli.py                    # HermesCLI — interactive terminal UI (large file)
 ├── model_tools.py            # Tool discovery, schema collection, dispatch

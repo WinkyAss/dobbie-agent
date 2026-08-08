@@ -1,6 +1,6 @@
 """Audit log for dashboard-auth events.
 
-Profile-aware location: ``$HERMES_HOME/logs/dashboard-auth.log``.
+Profile-aware location: ``$DOBBIE_HOME/logs/dashboard-auth.log``.
 Format: one JSON object per line. Token-like kwargs are dropped before
 serialisation so we never leak refresh tokens or JWTs to disk.
 """
@@ -9,15 +9,15 @@ from __future__ import annotations
 import json
 import pytest
 
-from hermes_cli.dashboard_auth.audit import audit_log, AuditEvent
+from dobbie_cli.dashboard_auth.audit import audit_log, AuditEvent
 
 
 @pytest.fixture
 def profile_home(tmp_path, monkeypatch):
-    """Redirect $HERMES_HOME and ~ to a tmp dir for the duration of the test."""
-    home = tmp_path / ".hermes"
+    """Redirect $DOBBIE_HOME and ~ to a tmp dir for the duration of the test."""
+    home = tmp_path / ".dobbie"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("DOBBIE_HOME", str(home))
     # Some code paths fall back to Path.home() — patch that too.
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
     return home

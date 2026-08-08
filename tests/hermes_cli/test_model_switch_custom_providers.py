@@ -1,14 +1,14 @@
 """Regression tests for /model support of config.yaml custom_providers.
 
-The terminal `hermes model` flow already exposes `custom_providers`, but the
+The terminal `dobbie model` flow already exposes `custom_providers`, but the
 shared slash-command pipeline (`/model` in CLI/gateway/Telegram) historically
 only looked at `providers:`.
 """
 
-import hermes_cli.providers as providers_mod
+import dobbie_cli.providers as providers_mod
 import pytest
-from hermes_cli.model_switch import list_authenticated_providers, switch_model
-from hermes_cli.providers import resolve_provider_full
+from dobbie_cli.model_switch import list_authenticated_providers, switch_model
+from dobbie_cli.providers import resolve_provider_full
 
 
 _MOCK_VALIDATION = {
@@ -22,20 +22,20 @@ _MOCK_VALIDATION = {
 @pytest.fixture(autouse=True)
 def _disable_live_custom_provider_model_probe(monkeypatch):
     """Keep custom-provider picker fixtures independent of local model servers."""
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", lambda *_a, **_kw: None)
+    monkeypatch.setattr("dobbie_cli.models.fetch_api_models", lambda *_a, **_kw: None)
     monkeypatch.setattr(
-        "hermes_cli.models.cached_provider_model_ids", lambda *_a, **_kw: []
+        "dobbie_cli.models.cached_provider_model_ids", lambda *_a, **_kw: []
     )
     monkeypatch.setattr(
-        "hermes_cli.models.provider_model_ids", lambda *_a, **_kw: []
+        "dobbie_cli.models.provider_model_ids", lambda *_a, **_kw: []
     )
 
 
 def test_list_authenticated_providers_includes_custom_providers(monkeypatch):
     """No-args /model menus should include saved custom_providers entries."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", lambda *a, **k: [])
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
+    monkeypatch.setattr("dobbie_cli.models.fetch_api_models", lambda *a, **k: [])
 
     providers = list_authenticated_providers(
         current_provider="openai-codex",
@@ -161,7 +161,7 @@ def test_list_authenticated_providers_includes_active_bare_custom_endpoint(monke
     ignored.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
 
     providers = list_authenticated_providers(
         current_provider="custom",
@@ -183,9 +183,9 @@ def test_list_authenticated_providers_includes_active_bare_custom_endpoint(monke
 
 def test_list_authenticated_providers_can_probe_active_bare_custom_endpoint(monkeypatch):
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
     monkeypatch.setattr(
-        "hermes_cli.models.fetch_api_models",
+        "dobbie_cli.models.fetch_api_models",
         lambda api_key, api_url, **kwargs: ["gpt-4o", "gpt-4o-mini"],
     )
 
@@ -206,9 +206,9 @@ def test_list_authenticated_providers_can_probe_active_bare_custom_endpoint(monk
 
 def test_switch_model_accepts_explicit_bare_custom_current_endpoint(monkeypatch):
     """Picker selections for bare custom endpoints should route to current base_url."""
-    monkeypatch.setattr("hermes_cli.models.validate_requested_model", lambda *a, **k: _MOCK_VALIDATION)
-    monkeypatch.setattr("hermes_cli.model_switch.get_model_info", lambda *a, **k: None)
-    monkeypatch.setattr("hermes_cli.model_switch.get_model_capabilities", lambda *a, **k: None)
+    monkeypatch.setattr("dobbie_cli.models.validate_requested_model", lambda *a, **k: _MOCK_VALIDATION)
+    monkeypatch.setattr("dobbie_cli.model_switch.get_model_info", lambda *a, **k: None)
+    monkeypatch.setattr("dobbie_cli.model_switch.get_model_capabilities", lambda *a, **k: None)
 
     result = switch_model(
         raw_input="gpt-4o-mini",
@@ -258,7 +258,7 @@ def test_is_routing_aggregator_excludes_flat_namespace_resellers():
 def test_picker_selection_resolves_named_custom_provider_model_id(monkeypatch):
     """Picker prefixes must not leak into a named custom provider API model id."""
     monkeypatch.setattr(
-        "hermes_cli.runtime_provider.resolve_runtime_provider",
+        "dobbie_cli.runtime_provider.resolve_runtime_provider",
         lambda **kwargs: {
             "api_key": "test-key",
             "base_url": "https://token.sensenova.cn/v1",
@@ -266,12 +266,12 @@ def test_picker_selection_resolves_named_custom_provider_model_id(monkeypatch):
         },
     )
     monkeypatch.setattr(
-        "hermes_cli.models.validate_requested_model",
+        "dobbie_cli.models.validate_requested_model",
         lambda *a, **k: _MOCK_VALIDATION,
     )
-    monkeypatch.setattr("hermes_cli.model_switch.get_model_info", lambda *a, **k: None)
+    monkeypatch.setattr("dobbie_cli.model_switch.get_model_info", lambda *a, **k: None)
     monkeypatch.setattr(
-        "hermes_cli.model_switch.get_model_capabilities",
+        "dobbie_cli.model_switch.get_model_capabilities",
         lambda *a, **k: None,
     )
 
@@ -314,7 +314,7 @@ def test_list_authenticated_providers_bare_custom_slug_recovers(monkeypatch):
     that broken slug. It must fall back to the canonical
     ``custom:<name>`` form so the picker stays usable."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
 
     providers = list_authenticated_providers(
         current_provider="custom",
@@ -340,7 +340,7 @@ def test_compatible_keyed_provider_uses_stable_key_and_accepts_legacy_current_na
 ):
     """The merged providers view keeps the config key while old IDs stay current."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
 
     providers = list_authenticated_providers(
         current_provider="custom:local-ollama",
@@ -365,7 +365,7 @@ def test_compatible_keyed_provider_uses_stable_key_and_accepts_legacy_current_na
 def test_user_provider_row_recognizes_stable_custom_key_as_current(monkeypatch):
     """Section 3 keeps its legacy row slug but recognizes the stable ID."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
 
     providers = list_authenticated_providers(
         current_provider="custom:local-127.0.0.1:11434",
@@ -390,7 +390,7 @@ def test_list_authenticated_providers_distinct_endpoints_stay_separate(monkeypat
     """Entries with different base_urls must produce separate picker rows
     even if some display names happen to be similar."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
 
     providers = list_authenticated_providers(
         user_providers={},
@@ -420,7 +420,7 @@ def test_list_authenticated_providers_same_url_different_keys_disambiguated(monk
     api_keys (and identical cleaned names) must both stay visible in the
     picker — slug is suffixed to disambiguate."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
 
     providers = list_authenticated_providers(
         user_providers={},
@@ -447,7 +447,7 @@ def test_list_authenticated_providers_same_url_different_keys_disambiguated(monk
 def test_list_authenticated_providers_same_url_different_key_env_and_api_mode_stay_separate(monkeypatch):
     """Same gateway host but different key_env/api_mode entries are distinct providers."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
 
     providers = list_authenticated_providers(
         current_provider="custom:gpt",
@@ -486,7 +486,7 @@ def test_list_authenticated_providers_total_models_reflects_grouped_count(monkey
     """After grouping six entries into one row, total_models must reflect
     the full count, and every grouped model appears in the list."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
 
     entries = [
         {"name": f"Ollama \u2014 Model {i}", "base_url": "http://localhost:11434/v1",
@@ -515,7 +515,7 @@ def test_lmstudio_picker_probes_active_config_base_url(monkeypatch):
     with LM Studio on a lab box saw the wrong (or empty) model list.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
     monkeypatch.delenv("LM_BASE_URL", raising=False)
     monkeypatch.delenv("LM_API_KEY", raising=False)
 
@@ -526,7 +526,7 @@ def test_lmstudio_picker_probes_active_config_base_url(monkeypatch):
         captured["api_key"] = api_key
         return ["qwen/qwen3-coder-30b"]
 
-    monkeypatch.setattr("hermes_cli.models.fetch_lmstudio_models", _fake_fetch)
+    monkeypatch.setattr("dobbie_cli.models.fetch_lmstudio_models", _fake_fetch)
 
     list_authenticated_providers(
         current_provider="lmstudio",
@@ -543,7 +543,7 @@ def test_lmstudio_picker_lm_base_url_env_wins_over_active_config(monkeypatch):
     config.yaml.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
     monkeypatch.setenv("LM_BASE_URL", "http://override.local:9999/v1")
     monkeypatch.delenv("LM_API_KEY", raising=False)
 
@@ -553,7 +553,7 @@ def test_lmstudio_picker_lm_base_url_env_wins_over_active_config(monkeypatch):
         captured["base_url"] = base_url
         return []
 
-    monkeypatch.setattr("hermes_cli.models.fetch_lmstudio_models", _fake_fetch)
+    monkeypatch.setattr("dobbie_cli.models.fetch_lmstudio_models", _fake_fetch)
 
     list_authenticated_providers(
         current_provider="lmstudio",
@@ -569,7 +569,7 @@ def test_lmstudio_picker_skips_probe_when_not_configured(monkeypatch):
     just to discover LM Studio is unavailable.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
     monkeypatch.delenv("LM_BASE_URL", raising=False)
     monkeypatch.delenv("LM_API_KEY", raising=False)
 
@@ -579,7 +579,7 @@ def test_lmstudio_picker_skips_probe_when_not_configured(monkeypatch):
         captured["base_url"] = base_url
         return []
 
-    monkeypatch.setattr("hermes_cli.models.fetch_lmstudio_models", _fake_fetch)
+    monkeypatch.setattr("dobbie_cli.models.fetch_lmstudio_models", _fake_fetch)
 
     list_authenticated_providers(
         current_provider="openrouter",
@@ -599,7 +599,7 @@ def test_custom_providers_uses_live_models_for_multi_model_endpoint(monkeypatch)
     models from the endpoint.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("dobbie_cli.providers.dobbie_OVERLAYS", {})
 
     calls = []
 
@@ -607,7 +607,7 @@ def test_custom_providers_uses_live_models_for_multi_model_endpoint(monkeypatch)
         calls.append((api_key, base_url, kwargs))
         return ["gateway-model-a", "gateway-model-b", "gateway-model-c"]
 
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", fake_fetch_api_models)
+    monkeypatch.setattr("dobbie_cli.models.fetch_api_models", fake_fetch_api_models)
 
     custom_providers = [
         {
@@ -660,7 +660,7 @@ def test_same_endpoint_different_extra_headers_not_collapsed(monkeypatch):
     header-authenticated endpoint (e.g. per-tenant routing behind one proxy)
     and must probe /models with its own headers."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("dobbie_cli.providers.dobbie_OVERLAYS", {})
 
     calls = []
 
@@ -671,7 +671,7 @@ def test_same_endpoint_different_extra_headers_not_collapsed(monkeypatch):
         tenant = (kwargs.get("headers") or {}).get("X-Tenant", "none")
         return [f"model-{tenant}"]
 
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", fake_fetch_api_models)
+    monkeypatch.setattr("dobbie_cli.models.fetch_api_models", fake_fetch_api_models)
 
     providers = list_authenticated_providers(
         current_provider="openrouter",
@@ -718,7 +718,7 @@ def test_resolve_custom_provider_passes_key_env():
     Regression: previously api_key_env_vars was always (), silently dropping
     the configured env var and causing 401s on every request.
     """
-    from hermes_cli.providers import resolve_custom_provider
+    from dobbie_cli.providers import resolve_custom_provider
 
     resolved = resolve_custom_provider(
         "custom:token-plan",
@@ -745,16 +745,16 @@ def test_discovered_models_auto_saved_to_cache(monkeypatch):
     must be called with the provider's base_url and the discovered model list.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("dobbie_cli.providers.dobbie_OVERLAYS", {})
 
     save_calls = []
 
     def fake_fetch_api_models(api_key, base_url, **kwargs):
         return ["discovered-a", "discovered-b", "discovered-c"]
 
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", fake_fetch_api_models)
+    monkeypatch.setattr("dobbie_cli.models.fetch_api_models", fake_fetch_api_models)
     monkeypatch.setattr(
-        "hermes_cli.model_switch._save_discovered_models_to_config",
+        "dobbie_cli.model_switch._save_discovered_models_to_config",
         lambda api_url, model_ids: save_calls.append((api_url, model_ids)),
     )
 
@@ -797,16 +797,16 @@ def test_save_discovered_models_preserves_dict_form(monkeypatch):
     """``_save_discovered_models_to_config`` must not replace a dict-form
     ``models`` mapping (per-model metadata like ``context_length``) with
     a flat list of strings (#67841)."""
-    from hermes_cli.model_switch import _save_discovered_models_to_config
+    from dobbie_cli.model_switch import _save_discovered_models_to_config
 
     save_calls = []
 
     def fake_save(config):
         save_calls.append(dict(config))
 
-    monkeypatch.setattr("hermes_cli.config.save_config", fake_save)
+    monkeypatch.setattr("dobbie_cli.config.save_config", fake_save)
     monkeypatch.setattr(
-        "hermes_cli.config.load_config",
+        "dobbie_cli.config.load_config",
         lambda: {
             "custom_providers": [
                 {
@@ -836,10 +836,10 @@ def test_shared_url_different_display_names_are_separate_rows(monkeypatch):
     cerebras, groq and perplexity at one URL) must each get their own picker
     row, not collapse into one."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
     # Stub live discovery so the test is deterministic regardless of network.
     monkeypatch.setattr(
-        "hermes_cli.models.fetch_api_models",
+        "dobbie_cli.models.fetch_api_models",
         lambda api_key, base_url, **kwargs: [],
     )
 
@@ -874,7 +874,7 @@ def test_excluded_providers_hides_builtin_row(monkeypatch):
     """``excluded_providers`` must hide a built-in provider row that would
     otherwise surface when its credentials are present."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test")
 
     baseline = list_authenticated_providers(
@@ -904,19 +904,19 @@ def test_excluded_providers_hides_builtin_row(monkeypatch):
 def test_custom_provider_context_length_models_dict_still_probes(monkeypatch):
     """Dict-shaped ``models:`` from ``_save_custom_provider`` is metadata.
 
-    ``hermes model`` writes ``models: {default: {context_length: N}}`` for
+    ``dobbie model`` writes ``models: {default: {context_length: N}}`` for
     local Ollama. That must not suppress live /v1/models discovery — otherwise
     Desktop/Telegram only show the saved default and Refresh does nothing.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
     calls = []
 
     def fetch(api_key, base_url, **kwargs):
         calls.append((api_key, base_url, kwargs))
         return ["qwen3.6:35b-mlx", "gemma4:31b", "llama3"]
 
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", fetch)
+    monkeypatch.setattr("dobbie_cli.models.fetch_api_models", fetch)
 
     providers = list_authenticated_providers(
         current_provider="custom:local-ollama",
@@ -946,14 +946,14 @@ def test_custom_provider_context_length_models_dict_still_probes(monkeypatch):
 def test_custom_provider_dict_models_pin_requires_discover_false(monkeypatch):
     """Dict-shaped catalogs pin only when ``discover_models: false``."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda: {})
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "dobbie_OVERLAYS", {})
     calls = []
 
     def fetch(*args, **kwargs):
         calls.append((args, kwargs))
         return ["unexpected-live-model"]
 
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", fetch)
+    monkeypatch.setattr("dobbie_cli.models.fetch_api_models", fetch)
 
     providers = list_authenticated_providers(
         current_provider="custom:local-ollama",

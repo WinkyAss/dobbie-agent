@@ -4,12 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 
-import hermes_cli.gateway as gateway
+import dobbie_cli.gateway as gateway
 
 
 def _clear_native_supervisor_markers(monkeypatch):
     monkeypatch.delenv("INVOCATION_ID", raising=False)
-    monkeypatch.delenv("HERMES_S6_SUPERVISED_CHILD", raising=False)
+    monkeypatch.delenv("dobbie_S6_SUPERVISED_CHILD", raising=False)
     monkeypatch.setenv("XPC_SERVICE_NAME", "0")
 
 
@@ -48,7 +48,7 @@ def test_update_hands_external_supervisor_gateway_back_without_watcher(monkeypat
         lambda _pid: [
             "python",
             "-m",
-            "hermes_cli.main",
+            "dobbie_cli.main",
             "gateway",
             "run",
             "--external-supervisor",

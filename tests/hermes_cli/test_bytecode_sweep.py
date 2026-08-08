@@ -1,6 +1,6 @@
 """Tests for the launch-time stale-bytecode sweep (checkout fingerprint guard).
 
-Bug class: the checkout's ``.py`` files change (``hermes update``, manual
+Bug class: the checkout's ``.py`` files change (``dobbie update``, manual
 ``git pull``, ZIP update) while ``__pycache__`` retains bytecode compiled
 from the previous revision; the next process to import trusts the stale
 ``.pyc`` and dies with ``cannot import name ...`` (#6207, #60242).
@@ -13,7 +13,7 @@ updaters).
 
 from pathlib import Path
 
-from hermes_cli import main as hermes_main
+from dobbie_cli import main as dobbie_main
 
 
 def _make_repo(tmp_path: Path, sha: str = "a" * 40) -> Path:
@@ -26,7 +26,7 @@ def _make_repo(tmp_path: Path, sha: str = "a" * 40) -> Path:
     return repo
 
 
-def _make_pycache(repo: Path, subdir: str = "hermes_cli") -> Path:
+def _make_pycache(repo: Path, subdir: str = "dobbie_cli") -> Path:
     cache = repo / subdir / "__pycache__"
     cache.mkdir(parents=True)
     (cache / "main.cpython-311.pyc").write_bytes(b"stale")
@@ -36,17 +36,17 @@ def _make_pycache(repo: Path, subdir: str = "hermes_cli") -> Path:
 def test_sweep_clears_pycache_when_checkout_changed(monkeypatch, tmp_path):
     repo = _make_repo(tmp_path, sha="b" * 40)
     cache = _make_pycache(repo)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    monkeypatch.setattr(dobbie_main, "PROJECT_ROOT", repo)
     # Stamp records a different (older) fingerprint.
-    (repo / hermes_main._BYTECODE_FINGERPRINT_FILE).write_text(
+    (repo / dobbie_main._BYTECODE_FINGERPRINT_FILE).write_text(
         "git:refs/heads/main:" + "a" * 40, encoding="utf-8"
     )
 
-    hermes_main._sweep_stale_bytecode_if_checkout_changed()
+    dobbie_main._sweep_stale_bytecode_if_checkout_changed()
 
     assert not cache.exists()
     # Stamp updated to the current fingerprint.
-    recorded = (repo / hermes_main._BYTECODE_FINGERPRINT_FILE).read_text(encoding="utf-8")
+    recorded = (repo / dobbie_main._BYTECODE_FINGERPRINT_FILE).read_text(encoding="utf-8")
     assert recorded.strip().endswith("b" * 40)
 
 
@@ -56,11 +56,11 @@ def test_sweep_clears_pycache_when_checkout_changed(monkeypatch, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Plugin-update sibling site: __pycache__ under ~/.hermes/plugins/<name>
+# Plugin-update sibling site: __pycache__ under ~/.dobbie/plugins/<name>
 # ---------------------------------------------------------------------------
 
 def test_clear_plugin_bytecode_removes_nested_caches(tmp_path):
-    from hermes_cli import plugins_cmd
+    from dobbie_cli import plugins_cmd
 
     plugin = tmp_path / "myplugin"
     top = plugin / "__pycache__"

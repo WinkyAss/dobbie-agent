@@ -1,4 +1,4 @@
-"""Regression tests for the OAuth dispatcher in hermes_cli.web_server.
+"""Regression tests for the OAuth dispatcher in dobbie_cli.web_server.
 
 Bug history (2026-05-09): the `_OAUTH_PROVIDER_CATALOG` had two entries
 flagged ``flow: "pkce"`` — anthropic and minimax-oauth — and the
@@ -29,14 +29,14 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from hermes_cli.web_server import _SESSION_TOKEN, app
+from dobbie_cli.web_server import _SESSION_TOKEN, app
 
 client = TestClient(app)
-HEADERS = {"X-Hermes-Session-Token": _SESSION_TOKEN}
+HEADERS = {"X-dobbie-Session-Token": _SESSION_TOKEN}
 
 
 def _make_profile_home(tmp_path, monkeypatch, profile="coder"):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("DOBBIE_HOME", str(tmp_path))
     profile_home = tmp_path / "profiles" / profile
     profile_home.mkdir(parents=True)
     return profile_home
@@ -79,13 +79,13 @@ def test_minimax_login_does_not_launch_anthropic_flow():
         "state": "stub-state",
     }
     with patch(
-        "hermes_cli.auth._minimax_request_user_code",
+        "dobbie_cli.auth._minimax_request_user_code",
         return_value=fake_user_code_resp,
     ), patch(
-        "hermes_cli.auth._minimax_pkce_pair",
+        "dobbie_cli.auth._minimax_pkce_pair",
         return_value=("verifier-stub", "challenge-stub", "stub-state"),
     ), patch(
-        "hermes_cli.web_server._minimax_poller",
+        "dobbie_cli.web_server._minimax_poller",
         return_value=None,
     ):
         resp = client.post(
@@ -111,21 +111,21 @@ def test_minimax_login_does_not_launch_anthropic_flow():
 
 
 def test_oauth_provider_status_uses_profile_query(tmp_path, monkeypatch):
-    from hermes_cli import web_server as ws
-    from hermes_constants import get_hermes_home
+    from dobbie_cli import web_server as ws
+    from dobbie_constants import get_dobbie_home
 
     profile_home = _make_profile_home(tmp_path, monkeypatch)
     observed_homes = []
 
     def fake_status():
-        observed_homes.append(get_hermes_home())
+        observed_homes.append(get_dobbie_home())
         return {"logged_in": False, "source": None}
 
     fake_catalog = ({
         "id": "fake-oauth",
         "name": "Fake OAuth",
         "flow": "pkce",
-        "cli_command": "hermes auth add fake-oauth",
+        "cli_command": "dobbie auth add fake-oauth",
         "docs_url": "https://example.com",
         "status_fn": fake_status,
     },)
@@ -138,7 +138,7 @@ def test_oauth_provider_status_uses_profile_query(tmp_path, monkeypatch):
 
 
 def test_oauth_start_stores_profile_for_background_completion(tmp_path, monkeypatch):
-    from hermes_cli import web_server as ws
+    from dobbie_cli import web_server as ws
 
     _make_profile_home(tmp_path, monkeypatch)
     fake_user_code_resp = {
@@ -149,13 +149,13 @@ def test_oauth_start_stores_profile_for_background_completion(tmp_path, monkeypa
         "state": "stub-state",
     }
     with patch(
-        "hermes_cli.auth._minimax_request_user_code",
+        "dobbie_cli.auth._minimax_request_user_code",
         return_value=fake_user_code_resp,
     ), patch(
-        "hermes_cli.auth._minimax_pkce_pair",
+        "dobbie_cli.auth._minimax_pkce_pair",
         return_value=("verifier-stub", "challenge-stub", "stub-state"),
     ), patch(
-        "hermes_cli.web_server._minimax_poller",
+        "dobbie_cli.web_server._minimax_poller",
         return_value=None,
     ):
         resp = client.post(
@@ -174,7 +174,7 @@ def test_oauth_start_stores_profile_for_background_completion(tmp_path, monkeypa
 
 
 def test_codex_dashboard_start_rewords_device_authorization_error(monkeypatch):
-    from hermes_cli import web_server as ws
+    from dobbie_cli import web_server as ws
 
     before_sessions = set(ws._oauth_sessions)
 
@@ -217,7 +217,7 @@ def test_codex_dashboard_start_rewords_device_authorization_error(monkeypatch):
         assert "OpenAI rejected the device-code login request" in detail
         assert "Enable device-code authorization in OpenAI" in detail
         assert "click Login again" in detail
-        assert "hermes auth" not in detail
+        assert "dobbie auth" not in detail
     finally:
         for sid in set(ws._oauth_sessions) - before_sessions:
             ws._oauth_sessions.pop(sid, None)
@@ -238,8 +238,8 @@ def test_codex_dashboard_worker_stops_polling_after_cancel(tmp_path, monkeypatch
     endpoint/worker race and the real removal from `_oauth_sessions` are
     both under test.
     """
-    from hermes_cli import auth as auth_mod
-    from hermes_cli import web_server as ws
+    from dobbie_cli import auth as auth_mod
+    from dobbie_cli import web_server as ws
 
     class _Resp:
         def __init__(self, status_code, payload):
@@ -271,7 +271,7 @@ def test_codex_dashboard_worker_stops_polling_after_cancel(tmp_path, monkeypatch
             )
 
     saved = []
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("DOBBIE_HOME", str(tmp_path))
     monkeypatch.setattr(httpx, "Client", _Client)
     monkeypatch.setattr(auth_mod, "_save_codex_tokens", lambda tokens: saved.append(tokens))
 
@@ -308,8 +308,8 @@ def test_codex_worker_final_save_is_atomic_with_cancel_delete(tmp_path, monkeypa
     """
     import threading
 
-    from hermes_cli import auth as auth_mod
-    from hermes_cli import web_server as ws
+    from dobbie_cli import auth as auth_mod
+    from dobbie_cli import web_server as ws
 
     class _Resp:
         def __init__(self, status_code, payload):
@@ -403,7 +403,7 @@ def test_cancel_oauth_session_marks_dict_cancelled_before_popping():
     it can only observe cancellation if the flag is set on that shared
     object prior to (or instead of) removal from the global session map.
     """
-    from hermes_cli import web_server as ws
+    from dobbie_cli import web_server as ws
 
     session_id = "cancel-flag-test"
     ws._oauth_sessions[session_id] = {
@@ -429,8 +429,8 @@ def test_cancel_oauth_session_marks_dict_cancelled_before_popping():
 
 
 def test_nous_dashboard_poller_preserves_effective_scope_when_token_omits_scope(monkeypatch):
-    from hermes_cli import auth as auth_mod
-    from hermes_cli import web_server as ws
+    from dobbie_cli import auth as auth_mod
+    from dobbie_cli import web_server as ws
 
     session_id = "nous-effective-scope-test"
     ws._oauth_sessions[session_id] = {
@@ -441,7 +441,7 @@ def test_nous_dashboard_poller_preserves_effective_scope_when_token_omits_scope(
         "status": "pending",
         "error_message": None,
         "portal_base_url": "https://portal.nousresearch.com",
-        "client_id": "hermes-cli",
+        "client_id": "dobbie-cli",
         "device_code": "device-code",
         "interval": 5,
         "expires_at": time.time() + 600,
@@ -492,11 +492,11 @@ def test_xai_oauth_listed_as_device_code_flow():
 
 def test_accounts_offers_every_oauth_provider_from_catalog():
     """PARITY CONTRACT: every accounts-tab provider in the unified catalog (the
-    `hermes model` universe) must be offered by /api/providers/oauth. This keeps
+    `dobbie model` universe) must be offered by /api/providers/oauth. This keeps
     the desktop Accounts tab in lockstep with the CLI picker — no provider the
     CLI can sign into may be missing from the GUI.
     """
-    from hermes_cli.provider_catalog import provider_catalog
+    from dobbie_cli.provider_catalog import provider_catalog
 
     resp = client.get("/api/providers/oauth", headers=HEADERS)
     assert resp.status_code == 200, resp.text
@@ -504,7 +504,7 @@ def test_accounts_offers_every_oauth_provider_from_catalog():
     for d in provider_catalog():
         if d.tab == "accounts":
             assert d.slug in offered, (
-                f"{d.slug} is an accounts-tab provider in `hermes model` but is "
+                f"{d.slug} is an accounts-tab provider in `dobbie model` but is "
                 f"missing from the desktop Accounts tab (/api/providers/oauth)"
             )
 
@@ -512,7 +512,7 @@ def test_accounts_offers_every_oauth_provider_from_catalog():
 
 
 def test_oauth_catalog_marks_external_providers_not_disconnectable():
-    """External CLI credentials are visible in Accounts but cannot be removed by Hermes."""
+    """External CLI credentials are visible in Accounts but cannot be removed by dobbie."""
     resp = client.get("/api/providers/oauth", headers=HEADERS)
     assert resp.status_code == 200, resp.text
     providers = {p["id"]: p for p in resp.json()["providers"]}
@@ -536,7 +536,7 @@ def test_oauth_catalog_marks_external_providers_not_disconnectable():
 
 def test_external_oauth_disconnect_rejected_before_auth_mutation(monkeypatch):
     """DELETE must not pretend to remove credentials owned by another CLI."""
-    from hermes_cli import auth as auth_mod
+    from dobbie_cli import auth as auth_mod
 
     def fail_clear_provider_auth(provider_id=None):
         raise AssertionError("external providers must not reach clear_provider_auth")
@@ -578,15 +578,15 @@ def test_xai_dashboard_poller_seeds_single_entry_and_clears_suppression(tmp_path
     singleton only; the seed is the single source of truth.
 
     Suppression: an interactive dashboard login must also clear any
-    ``device_code`` suppression left by a prior ``hermes auth remove
+    ``device_code`` suppression left by a prior ``dobbie auth remove
     xai-oauth``.
     """
-    from hermes_cli import auth as auth_mod
-    from hermes_cli import web_server as ws
+    from dobbie_cli import auth as auth_mod
+    from dobbie_cli import web_server as ws
     from agent.credential_pool import load_pool
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.delenv("HERMES_XAI_BASE_URL", raising=False)
+    monkeypatch.setenv("DOBBIE_HOME", str(tmp_path))
+    monkeypatch.delenv("dobbie_XAI_BASE_URL", raising=False)
     monkeypatch.delenv("XAI_BASE_URL", raising=False)
 
     # Existing chat provider must not be overwritten by dashboard OAuth.
@@ -602,7 +602,7 @@ def test_xai_dashboard_poller_seeds_single_entry_and_clears_suppression(tmp_path
         encoding="utf-8",
     )
 
-    # Prior `hermes auth remove xai-oauth` left the source suppressed.
+    # Prior `dobbie auth remove xai-oauth` left the source suppressed.
     auth_mod.suppress_credential_source("xai-oauth", "device_code")
     assert auth_mod.is_source_suppressed("xai-oauth", "device_code") is True
 
@@ -670,10 +670,10 @@ def test_status_falls_through_to_generic_dispatcher_for_catalog_only_provider():
     Providers appended to the Accounts tab from the unified provider_catalog()
     carry status_fn=None and may have no explicit branch in
     _resolve_provider_status. Before the fallthrough they rendered permanently
-    logged-out; now they dispatch to hermes_cli.auth.get_auth_status (the
+    logged-out; now they dispatch to dobbie_cli.auth.get_auth_status (the
     canonical slug dispatcher) so membership AND status both auto-extend.
     """
-    import hermes_cli.web_server as ws
+    import dobbie_cli.web_server as ws
 
     fake_status = {
         "logged_in": True,
@@ -683,7 +683,7 @@ def test_status_falls_through_to_generic_dispatcher_for_catalog_only_provider():
         "expires_at": "2026-12-01T00:00:00Z",
         "has_refresh_token": True,
     }
-    with patch("hermes_cli.auth.get_auth_status", return_value=fake_status):
+    with patch("dobbie_cli.auth.get_auth_status", return_value=fake_status):
         out = ws._resolve_provider_status("some-future-oauth", None)
 
     assert out["logged_in"] is True

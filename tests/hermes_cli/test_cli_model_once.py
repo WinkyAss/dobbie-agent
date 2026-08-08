@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from hermes_cli.model_switch import ModelSwitchResult
+from dobbie_cli.model_switch import ModelSwitchResult
 
 
 class _FakeAgent:
@@ -39,13 +39,13 @@ def test_cli_model_once_records_restore_and_does_not_persist(monkeypatch):
 
     stub = _StubCLI()
     stub.agent = _FakeAgent()
-    stub._snapshot_model_runtime = cli_mod.HermesCLI._snapshot_model_runtime.__get__(stub)
+    stub._snapshot_model_runtime = cli_mod.dobbieCLI._snapshot_model_runtime.__get__(stub)
     printed = []
 
     monkeypatch.setattr(cli_mod, "_cprint", lambda s, *a, **k: printed.append(str(s)))
     monkeypatch.setattr(cli_mod, "save_config_value", lambda *a, **k: (_ for _ in ()).throw(AssertionError("should not persist")))
     monkeypatch.setattr(
-        "hermes_cli.inventory.load_picker_context",
+        "dobbie_cli.inventory.load_picker_context",
         lambda: SimpleNamespace(
             user_providers=None,
             custom_providers=None,
@@ -53,7 +53,7 @@ def test_cli_model_once_records_restore_and_does_not_persist(monkeypatch):
         ),
     )
     monkeypatch.setattr(
-        "hermes_cli.model_switch.switch_model",
+        "dobbie_cli.model_switch.switch_model",
         lambda **_: ModelSwitchResult(
             success=True,
             new_model="claude-sonnet-4.6",
@@ -64,9 +64,9 @@ def test_cli_model_once_records_restore_and_does_not_persist(monkeypatch):
             provider_label="Anthropic",
         ),
     )
-    monkeypatch.setattr("hermes_cli.model_switch.resolve_display_context_length", lambda *a, **k: None)
+    monkeypatch.setattr("dobbie_cli.model_switch.resolve_display_context_length", lambda *a, **k: None)
 
-    cli_mod.HermesCLI._handle_model_switch(
+    cli_mod.dobbieCLI._handle_model_switch(
         stub,
         "/model claude-sonnet-4.6 --provider anthropic --once",
     )
@@ -94,7 +94,7 @@ def test_cli_restore_model_runtime_snapshot_restores_agent():
         "api_mode": "chat_completions",
     }
 
-    cli_mod.HermesCLI._restore_model_runtime_snapshot(stub, snapshot)
+    cli_mod.dobbieCLI._restore_model_runtime_snapshot(stub, snapshot)
 
     assert stub.model == "old/model"
     assert stub.provider == "openrouter"
@@ -135,7 +135,7 @@ def test_cli_restore_model_runtime_prefers_primary_runtime():
         },
     }
 
-    cli_mod.HermesCLI._restore_model_runtime_snapshot(stub, snapshot)
+    cli_mod.dobbieCLI._restore_model_runtime_snapshot(stub, snapshot)
 
     assert stub.agent.model == "old/model"
     assert stub.agent.provider == "openrouter"

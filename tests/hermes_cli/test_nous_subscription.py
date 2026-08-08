@@ -1,7 +1,7 @@
 """Tests for Nous subscription feature detection."""
 
-from hermes_cli.nous_account import NousPortalAccountInfo, NousToolAccessInfo
-from hermes_cli import nous_subscription as ns
+from dobbie_cli.nous_account import NousPortalAccountInfo, NousToolAccessInfo
+from dobbie_cli import nous_subscription as ns
 
 
 _POOL_COVERAGE = {
@@ -115,11 +115,11 @@ def _capture_checklist(monkeypatch, *, selected_idx):
         captured["pre_selected"] = list(pre_selected or [])
         return list(selected_idx)
 
-    import hermes_cli.setup as setup_mod
+    import dobbie_cli.setup as setup_mod
 
     monkeypatch.setattr(setup_mod, "prompt_checklist", _fake_checklist, raising=False)
     monkeypatch.setattr(
-        "hermes_cli.config.save_config", lambda cfg: None, raising=False
+        "dobbie_cli.config.save_config", lambda cfg: None, raising=False
     )
     return captured
 
@@ -169,7 +169,7 @@ def test_apply_nous_managed_defaults_writes_video_gen_config(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# ensure_nous_portal_access — inline login gate for `hermes tools`
+# ensure_nous_portal_access — inline login gate for `dobbie tools`
 # ---------------------------------------------------------------------------
 
 
@@ -207,8 +207,8 @@ def _stt_features_stub(*, account_info):
 
 
 
-def test_has_agent_browser_resolves_via_hermes_managed_node_path(monkeypatch, tmp_path):
-    """The managed-Node rung: a runnable agent-browser under the Hermes Node
+def test_has_agent_browser_resolves_via_dobbie_managed_node_path(monkeypatch, tmp_path):
+    """The managed-Node rung: a runnable agent-browser under the dobbie Node
     dir must count even when it's absent from the probe process's PATH (the
     Windows installer shape — install succeeded, GUI still said needs setup)."""
     import shutil as _shutil
@@ -221,10 +221,10 @@ def test_has_agent_browser_resolves_via_hermes_managed_node_path(monkeypatch, tm
 
     monkeypatch.setattr(_shutil, "which", lambda cmd, path=None: str(managed_bin) if path else None)
     monkeypatch.setattr(
-        "hermes_constants.with_hermes_node_path", lambda: {"PATH": str(managed_dir)}
+        "dobbie_constants.with_dobbie_node_path", lambda: {"PATH": str(managed_dir)}
     )
     monkeypatch.setattr(
-        "hermes_constants.agent_browser_runnable",
+        "dobbie_constants.agent_browser_runnable",
         lambda p: bool(p) and str(p) == str(managed_bin),
     )
 

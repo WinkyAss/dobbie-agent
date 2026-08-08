@@ -1,4 +1,4 @@
-from hermes_cli import setup as setup_mod
+from dobbie_cli import setup as setup_mod
 
 
 def test_prompt_strips_bracketed_paste_markers(monkeypatch):

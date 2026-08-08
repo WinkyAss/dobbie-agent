@@ -1,7 +1,7 @@
-"""Tests for the ``hermes send`` CLI subcommand.
+"""Tests for the ``dobbie send`` CLI subcommand.
 
 Covers the argument parsing / stdin / file / list behavior of
-``hermes_cli.send_cmd``. The underlying ``send_message_tool`` is stubbed so
+``dobbie_cli.send_cmd``. The underlying ``send_message_tool`` is stubbed so
 no network I/O or gateway is required.
 """
 
@@ -12,7 +12,7 @@ import json
 
 import pytest
 
-from hermes_cli import send_cmd
+from dobbie_cli import send_cmd
 
 
 # ---------------------------------------------------------------------------
@@ -24,7 +24,7 @@ def _parse(argv):
     """Build the top-level parser and return the parsed args for ``argv``."""
     import argparse
 
-    parser = argparse.ArgumentParser(prog="hermes")
+    parser = argparse.ArgumentParser(prog="dobbie")
     subparsers = parser.add_subparsers(dest="command")
     send_cmd.register_send_subparser(subparsers)
     return parser.parse_args(["send", *argv])
@@ -200,35 +200,35 @@ def test_register_send_subparser_is_reusable():
 # ---------------------------------------------------------------------------
 
 
-def test_load_hermes_env_bridges_config_yaml_scalars(tmp_path, monkeypatch):
+def test_load_dobbie_env_bridges_config_yaml_scalars(tmp_path, monkeypatch):
     """Top-level config.yaml scalars should be bridged into os.environ.
 
     This mirrors the gateway/run.py bootstrap behavior: without this, running
-    ``hermes send`` from a fresh shell cannot resolve the home channel
-    because ``TELEGRAM_HOME_CHANNEL`` (saved by ``hermes config set``) lives
+    ``dobbie send`` from a fresh shell cannot resolve the home channel
+    because ``TELEGRAM_HOME_CHANNEL`` (saved by ``dobbie config set``) lives
     in config.yaml, not in .env — and the gateway's config loader reads via
     ``os.getenv(...)``.
     """
     import os
 
-    hermes_home = tmp_path / ".hermes"
-    hermes_home.mkdir()
-    (hermes_home / ".env").write_text("SOME_TOKEN=abc123\n")
-    (hermes_home / "config.yaml").write_text(
+    dobbie_home = tmp_path / ".dobbie"
+    dobbie_home.mkdir()
+    (dobbie_home / ".env").write_text("SOME_TOKEN=abc123\n")
+    (dobbie_home / "config.yaml").write_text(
         "TELEGRAM_HOME_CHANNEL: '5550001111'\nnested:\n  ignored: true\n"
     )
 
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
     monkeypatch.delenv("TELEGRAM_HOME_CHANNEL", raising=False)
     monkeypatch.delenv("SOME_TOKEN", raising=False)
 
-    # Force get_hermes_home() to re-resolve under the patched env.
+    # Force get_dobbie_home() to re-resolve under the patched env.
     from importlib import reload
 
-    import hermes_cli.config as _hc_config
+    import dobbie_cli.config as _hc_config
     reload(_hc_config)
 
-    send_cmd._load_hermes_env()
+    send_cmd._load_dobbie_env()
 
     assert os.environ.get("SOME_TOKEN") == "abc123"
     assert os.environ.get("TELEGRAM_HOME_CHANNEL") == "5550001111"

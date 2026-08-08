@@ -18,15 +18,15 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def _isolate_hermes(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
-    (tmp_path / ".hermes").mkdir(exist_ok=True)
+def _isolate_dobbie(tmp_path, monkeypatch):
+    monkeypatch.setenv("DOBBIE_HOME", str(tmp_path / ".dobbie"))
+    (tmp_path / ".dobbie").mkdir(exist_ok=True)
 
 
 def _make_agent(monkeypatch):
     """Minimal AIAgent-like stub, mirroring test_concurrent_interrupt.py."""
     monkeypatch.setenv("OPENROUTER_API_KEY", "")
-    monkeypatch.setenv("HERMES_INFERENCE_PROVIDER", "")
+    monkeypatch.setenv("dobbie_INFERENCE_PROVIDER", "")
     import run_agent as _ra
 
     class _Stub:

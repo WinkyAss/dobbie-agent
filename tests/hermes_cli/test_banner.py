@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from rich.console import Console
 
-import hermes_cli.banner as banner
+import dobbie_cli.banner as banner
 import model_tools
 import tools.mcp_tool
 
@@ -29,7 +29,7 @@ def test_build_welcome_banner_title_falls_back_when_no_tag():
     """Without a resolvable tag, the panel title renders as plain text (no hyperlink escape)."""
     import io
     from unittest.mock import patch as _patch
-    import hermes_cli.banner as _banner
+    import dobbie_cli.banner as _banner
     import model_tools as _mt
     import tools.mcp_tool as _mcp
 
@@ -51,7 +51,7 @@ def test_build_welcome_banner_title_falls_back_when_no_tag():
         )
 
     raw = buf.getvalue()
-    assert "Hermes Agent v" in raw, "Version label missing from title"
+    assert "dobbie Agent v" in raw, "Version label missing from title"
     assert "\x1b]8;" not in raw, "OSC-8 hyperlink should not be emitted without a tag"
 
 
@@ -61,8 +61,8 @@ def test_build_welcome_banner_title_falls_back_when_no_tag():
 
 def test_build_welcome_banner_non_moa_unchanged(tmp_path, monkeypatch):
     """A normal provider still renders the bare model slug, no MoA prefix."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
-    (tmp_path / ".hermes").mkdir()
+    monkeypatch.setenv("DOBBIE_HOME", str(tmp_path / ".dobbie"))
+    (tmp_path / ".dobbie").mkdir()
 
     with (
         patch.object(model_tools, "check_tool_availability", return_value=([], [])),

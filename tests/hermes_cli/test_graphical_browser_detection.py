@@ -1,6 +1,6 @@
-"""Tests for `_can_open_graphical_browser()` in hermes_cli.auth.
+"""Tests for `_can_open_graphical_browser()` in dobbie_cli.auth.
 
-Guards the fix for the May 2026 report where `hermes auth add xai-oauth`
+Guards the fix for the May 2026 report where `dobbie auth add xai-oauth`
 launched a text-mode browser (w3m) INSIDE the terminal on a headless Linux
 box — `_is_remote_session()` only checked SSH/cloud-shell env vars, so a plain
 local box with no GUI browser still called `webbrowser.open()`, which resolved
@@ -17,7 +17,7 @@ import webbrowser
 
 import pytest
 
-from hermes_cli.auth import _can_open_graphical_browser
+from dobbie_cli.auth import _can_open_graphical_browser
 
 
 class _FakeController:
@@ -37,7 +37,7 @@ def _clean_browser_env(monkeypatch):
 
 
 def _force_platform_linux(monkeypatch):
-    monkeypatch.setattr("hermes_cli.auth.sys.platform", "linux")
+    monkeypatch.setattr("dobbie_cli.auth.sys.platform", "linux")
 
 
 def _force_resolved_browser(monkeypatch, name: str):

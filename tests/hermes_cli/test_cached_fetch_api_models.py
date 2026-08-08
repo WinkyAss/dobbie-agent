@@ -26,7 +26,7 @@ class TestCachedFetchApiModels:
         return {"fp": fp, "at": time.time() - age_seconds, "models": list(models)}
 
     def test_fresh_entry_served_without_live_fetch(self):
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         cache = {"custom:https://gw.example.com/v1": self._entry(["m1", "m2"], age_seconds=10)}
         with patch.object(mod, "_load_provider_models_cache", return_value=cache), \
@@ -42,7 +42,7 @@ class TestCachedFetchApiModels:
         """A saved entry for the lowercased/rstripped URL must be hit even
         when the caller passes a differently-cased URL with a trailing
         slash — config.yaml entries are not guaranteed to be normalized."""
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         cache = {"custom:https://gw.example.com/v1": self._entry(["m1"], age_seconds=10)}
         with patch.object(mod, "_load_provider_models_cache", return_value=cache), \
@@ -53,7 +53,7 @@ class TestCachedFetchApiModels:
         live.assert_not_called()
 
     def test_expired_entry_triggers_live_fetch_and_is_persisted(self):
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         # Beyond the stale-serve window, so the wrapper must block on a
         # live fetch (within the window it stale-serves + refreshes off
@@ -77,7 +77,7 @@ class TestCachedFetchApiModels:
         """A same-age entry with a DIFFERENT fingerprint (key rotated, or
         extra_headers edited) must not be served — it reflects the old
         credentials' catalog."""
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         cache = {"custom:https://gw.example.com/v1": self._entry(["old-key-models"], 10, fp="old-fp")}
         with patch.object(mod, "_load_provider_models_cache", return_value=cache), \
@@ -89,7 +89,7 @@ class TestCachedFetchApiModels:
         live.assert_called_once()
 
     def test_force_refresh_bypasses_fresh_cache(self):
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         cache = {"custom:https://gw.example.com/v1": self._entry(["stale-but-fresh"], age_seconds=5)}
         with patch.object(mod, "_load_provider_models_cache", return_value=cache), \
@@ -106,7 +106,7 @@ class TestCachedFetchApiModels:
         """Stale data beats no data when the endpoint is flaky (#72762
         proposed-fix: 'same stale-beats-nothing fallback as
         cached_provider_model_ids')."""
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         cache = {"custom:https://gw.example.com/v1": self._entry(["last-known-good"], age_seconds=99999, fp="fp")}
         with patch.object(mod, "_load_provider_models_cache", return_value=cache), \
@@ -118,7 +118,7 @@ class TestCachedFetchApiModels:
         save.assert_not_called()  # nothing new to persist
 
     def test_live_failure_with_no_matching_entry_returns_live_value(self):
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         with patch.object(mod, "_load_provider_models_cache", return_value={}), \
              patch.object(mod, "_custom_endpoint_fingerprint", return_value="fp"), \
@@ -131,7 +131,7 @@ class TestCachedFetchApiModels:
     def test_empty_live_result_is_not_persisted(self):
         """An empty list from a transient error must never pin an empty
         cache entry over real data on the next open."""
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         with patch.object(mod, "_load_provider_models_cache", return_value={}), \
              patch.object(mod, "_custom_endpoint_fingerprint", return_value="fp"), \
@@ -144,7 +144,7 @@ class TestCachedFetchApiModels:
     def test_blank_base_url_skips_cache_entirely(self):
         """No base_url means nothing to key the cache on — call straight
         through to fetch_api_models rather than caching under an empty key."""
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         with patch.object(mod, "_load_provider_models_cache") as load, \
              patch.object(mod, "fetch_api_models", return_value=["x"]) as live:
@@ -157,7 +157,7 @@ class TestCachedFetchApiModels:
         """Sanity check on the real (non-mocked) fingerprint helper: it must
         not vary with call-only params like timeout, but must vary with the
         actual credential/header inputs."""
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         fp_a = mod._custom_endpoint_fingerprint("sk-key", None, {"X-Tenant": "a"})
         fp_b = mod._custom_endpoint_fingerprint("sk-key", None, {"X-Tenant": "b"})
@@ -173,7 +173,7 @@ class TestCachedFetchApiModelsDiskRoundTrip:
     here even if the mocked unit tests above stayed green."""
 
     def test_second_call_within_ttl_hits_disk_cache_no_live_fetch(self, monkeypatch):
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         calls = []
 
@@ -194,7 +194,7 @@ class TestCachedFetchApiModelsDiskRoundTrip:
         """A custom endpoint literally named e.g. 'openrouter' in its
         base_url must not read/write the same cache slot as the first-class
         'openrouter' provider slug used by cached_provider_model_ids()."""
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         monkeypatch.setattr(
             mod, "fetch_api_models", lambda *a, **k: ["custom-endpoint-model"]
@@ -222,7 +222,7 @@ class TestSalvageFollowups:
         """TTL-expired (but < stale-serve max) entries must be served
         immediately — the picker never blocks on a live round-trip — while a
         background refresh is spawned for the next open."""
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         cache = {"custom:https://gw.example.com/v1": self._entry(["stale-ok"], age_seconds=7200)}
         with patch.object(mod, "_load_provider_models_cache", return_value=cache), \
@@ -238,7 +238,7 @@ class TestSalvageFollowups:
         assert spawn.call_args[0][0] == "custom:https://gw.example.com/v1"
 
     def test_entry_beyond_stale_window_blocks_on_live_fetch(self):
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         too_old = mod._PROVIDER_MODELS_STALE_SERVE_MAX + 60
         cache = {"custom:https://gw.example.com/v1": self._entry(["ancient"], age_seconds=too_old)}
@@ -257,7 +257,7 @@ class TestSalvageFollowups:
         custom-endpoint entry via the shared inflight-dedupe machinery."""
         import threading as _threading
 
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         done = _threading.Event()
         saved = {}
@@ -279,7 +279,7 @@ class TestSalvageFollowups:
     def test_corrupt_at_field_degrades_to_live_fetch_instead_of_raising(self):
         """provider_models_cache.json is user-editable; a corrupted 'at' must
         be a cache miss (live fetch), never an exception out of the wrapper."""
-        import hermes_cli.models as mod
+        import dobbie_cli.models as mod
 
         cache = {
             "custom:https://gw.example.com/v1": {

@@ -751,7 +751,7 @@ Plugin API routes sit behind the dashboard's normal auth gate — unauthenticate
 
 #### Accessing Hermes internals
 
-Backend routes run inside the dashboard process, so they can import from the hermes-agent codebase directly:
+Backend routes run inside the dashboard process, so they can import from the dobbie-agent codebase directly:
 
 ```python
 from fastapi import APIRouter

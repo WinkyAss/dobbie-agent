@@ -160,7 +160,7 @@ A `↪ restored workspace dir: …` line confirms the switch. Restore failures n
 
 ```bash
 hermes sessions list --workspace my-project
-hermes sessions list --workspace ~/code/hermes-agent
+hermes sessions list --workspace ~/code/dobbie-agent
 ```
 
 ### Conversation Recap on Resume

@@ -22,12 +22,12 @@ def server():
     with patch.dict(
         "sys.modules",
         {
-            "hermes_constants": MagicMock(
-                get_hermes_home=MagicMock(return_value="/tmp/hermes_test_child_mirror")
+            "dobbie_constants": MagicMock(
+                get_dobbie_home=MagicMock(return_value="/tmp/dobbie_test_child_mirror")
             ),
-            "hermes_cli.env_loader": MagicMock(),
-            "hermes_cli.banner": MagicMock(),
-            "hermes_state": MagicMock(),
+            "dobbie_cli.env_loader": MagicMock(),
+            "dobbie_cli.banner": MagicMock(),
+            "dobbie_state": MagicMock(),
         },
     ):
         import importlib

@@ -89,7 +89,7 @@ installs made with `--include-desktop` pre-install them, so the ear works
 instantly). To install ahead of time:
 
 ```bash
-cd ~/.hermes/hermes-agent && uv pip install -e ".[wake]"
+cd ~/.hermes/dobbie-agent && uv pip install -e ".[wake]"
 ```
 
 ## Quick start
@@ -293,7 +293,7 @@ PORCUPINE_ACCESS_KEY=your-key-here
 - A TTS provider for speaking the reply (the default `edge-tts` works with no
   key). The wake flow is fully hands-free, so the toggle refuses to arm until
   both STT and TTS are ready — `hermes tools` (Voice section) sets them up.
-- The wake engine deps (auto-installed, or `hermes-agent[wake]`).
+- The wake engine deps (auto-installed, or `dobbie-agent[wake]`).
 
 `/wake status` reports exactly what's missing if the listener won't start.
 

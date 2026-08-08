@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, patch
 
 import yaml
 
-from cli import HermesCLI
-from hermes_cli.commands import (
+from cli import dobbieCLI
+from dobbie_cli.commands import (
     GATEWAY_KNOWN_COMMANDS,
     SUBCOMMANDS,
     SlashCommandCompleter,
@@ -40,10 +40,10 @@ def test_approvals_registry_drives_help_menu_and_autocomplete():
 
 
 def _isolate_config(monkeypatch, home):
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(home / "missing-managed"))
-    from hermes_cli import managed_scope
-    from hermes_cli.config import _LOAD_CONFIG_CACHE, _RAW_CONFIG_CACHE
+    monkeypatch.setenv("DOBBIE_HOME", str(home))
+    monkeypatch.setenv("dobbie_MANAGED_DIR", str(home / "missing-managed"))
+    from dobbie_cli import managed_scope
+    from dobbie_cli.config import _LOAD_CONFIG_CACHE, _RAW_CONFIG_CACHE
 
     _LOAD_CONFIG_CACHE.clear()
     _RAW_CONFIG_CACHE.clear()
@@ -55,15 +55,15 @@ def _isolate_config(monkeypatch, home):
 
 
 def test_shared_command_refuses_managed_mode_override(tmp_path, monkeypatch):
-    from hermes_cli import managed_scope
-    from hermes_cli.approval_mode import run_approval_mode_command
+    from dobbie_cli import managed_scope
+    from dobbie_cli.approval_mode import run_approval_mode_command
 
     home = tmp_path / "home"
     managed = tmp_path / "managed"
     home.mkdir()
     managed.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("DOBBIE_HOME", str(home))
+    monkeypatch.setenv("dobbie_MANAGED_DIR", str(managed))
     (managed / "config.yaml").write_text("approvals:\n  mode: manual\n", encoding="utf-8")
     managed_scope.invalidate_managed_cache()
 

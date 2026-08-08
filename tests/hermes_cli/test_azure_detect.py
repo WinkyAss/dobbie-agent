@@ -1,4 +1,4 @@
-"""Tests for hermes_cli.azure_detect — transport & model auto-detection."""
+"""Tests for dobbie_cli.azure_detect — transport & model auto-detection."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from hermes_cli import azure_detect
+from dobbie_cli import azure_detect
 
 
 # ----------------------------------------------------------------------

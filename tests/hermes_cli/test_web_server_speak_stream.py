@@ -10,11 +10,11 @@ import pytest
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from hermes_cli import web_server
+from dobbie_cli import web_server
 
 
 @pytest.fixture
-def stream_client(monkeypatch, _isolate_hermes_home):
+def stream_client(monkeypatch, _isolate_dobbie_home):
     previous_auth_required = getattr(web_server.app.state, "auth_required", None)
     web_server.app.state.auth_required = False
 

@@ -159,7 +159,7 @@ You no longer need to wrap `hermes update` in `screen` or `tmux` to survive a te
 hermes version
 ```
 
-Compare against the latest release at the [GitHub releases page](https://github.com/NousResearch/hermes-agent/releases).
+Compare against the latest release at the [GitHub releases page](https://github.com/NousResearch/dobbie-agent/releases).
 
 ### Updating from Messaging Platforms
 
@@ -176,7 +176,7 @@ This pulls the latest code, updates dependencies, and restarts running gateways.
 If you installed manually (not via the quick installer):
 
 ```bash
-cd /path/to/hermes-agent
+cd /path/to/dobbie-agent
 # Activate the venv you created during install (outside the source tree)
 export VIRTUAL_ENV="$HOME/.hermes/venvs/hermes-dev"
 export PATH="$VIRTUAL_ENV/bin:$PATH"
@@ -197,7 +197,7 @@ hermes config migrate   # Interactively add any missing options
 If an update introduces a problem, you can roll back to a previous version:
 
 ```bash
-cd /path/to/hermes-agent
+cd /path/to/dobbie-agent
 
 # List recent versions
 git log --oneline -10
@@ -227,10 +227,10 @@ Nix is no longer an explicitly supported install path (best-effort only) — see
 
 ```bash
 # Update the flake input
-nix flake update hermes-agent
+nix flake update dobbie-agent
 
 # Or rebuild with the latest
-nix profile upgrade hermes-agent
+nix profile upgrade dobbie-agent
 ```
 
 Nix installations are immutable — rollback is handled by Nix's generation system:
@@ -255,7 +255,7 @@ The uninstaller gives you the option to keep your configuration files (`~/.herme
 
 ```bash
 rm -f ~/.local/bin/hermes
-rm -rf /path/to/hermes-agent
+rm -rf /path/to/dobbie-agent
 rm -rf ~/.hermes            # Optional — keep if you plan to reinstall
 ```
 

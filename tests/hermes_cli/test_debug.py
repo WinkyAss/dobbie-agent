@@ -1,4 +1,4 @@
-"""Tests for ``hermes debug`` CLI command and debug utilities."""
+"""Tests for ``dobbie debug`` CLI command and debug utilities."""
 
 import os
 import urllib.error
@@ -11,11 +11,11 @@ import pytest
 # ---------------------------------------------------------------------------
 
 @pytest.fixture
-def hermes_home(tmp_path, monkeypatch):
-    """Set up an isolated HERMES_HOME with minimal logs."""
-    home = tmp_path / ".hermes"
+def dobbie_home(tmp_path, monkeypatch):
+    """Set up an isolated DOBBIE_HOME with minimal logs."""
+    home = tmp_path / ".dobbie"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("DOBBIE_HOME", str(home))
 
     # Create log files
     logs_dir = home / "logs"
@@ -32,7 +32,7 @@ def hermes_home(tmp_path, monkeypatch):
         "2026-04-12 17:00:10 INFO gateway.run: started\n"
     )
     (logs_dir / "gui.log").write_text(
-        "2026-04-12 17:00:12 INFO hermes_cli.web_server: dashboard request\n"
+        "2026-04-12 17:00:12 INFO dobbie_cli.web_server: dashboard request\n"
     )
     (logs_dir / "desktop.log").write_text(
         "2026-04-12 17:00:15 INFO desktop: backend spawned\n"
@@ -49,24 +49,24 @@ class TestUploadPasteRs:
     """Test paste.rs upload path."""
 
     def test_upload_paste_rs_success(self):
-        from hermes_cli.debug import _upload_paste_rs
+        from dobbie_cli.debug import _upload_paste_rs
 
         mock_resp = MagicMock()
         mock_resp.read.return_value = b"https://paste.rs/abc123\n"
         mock_resp.__enter__ = lambda s: s
         mock_resp.__exit__ = MagicMock(return_value=False)
 
-        with patch("hermes_cli.debug.urllib.request.urlopen", return_value=mock_resp):
+        with patch("dobbie_cli.debug.urllib.request.urlopen", return_value=mock_resp):
             url = _upload_paste_rs("hello world")
 
         assert url == "https://paste.rs/abc123"
 
 
     def test_upload_paste_rs_network_error(self):
-        from hermes_cli.debug import _upload_paste_rs
+        from dobbie_cli.debug import _upload_paste_rs
 
         with patch(
-            "hermes_cli.debug.urllib.request.urlopen",
+            "dobbie_cli.debug.urllib.request.urlopen",
             side_effect=urllib.error.URLError("connection refused"),
         ):
             with pytest.raises(urllib.error.URLError):
@@ -80,11 +80,11 @@ class TestUploadToPastebin:
 
 
     def test_falls_back_to_dpaste_com(self):
-        from hermes_cli.debug import upload_to_pastebin
+        from dobbie_cli.debug import upload_to_pastebin
 
-        with patch("hermes_cli.debug._upload_paste_rs",
+        with patch("dobbie_cli.debug._upload_paste_rs",
                     side_effect=Exception("down")), \
-             patch("hermes_cli.debug._upload_dpaste_com",
+             patch("dobbie_cli.debug._upload_dpaste_com",
                     return_value="https://dpaste.com/TEST") as dp:
             url = upload_to_pastebin("content")
 
@@ -92,11 +92,11 @@ class TestUploadToPastebin:
         dp.assert_called_once()
 
     def test_raises_when_both_fail(self):
-        from hermes_cli.debug import upload_to_pastebin
+        from dobbie_cli.debug import upload_to_pastebin
 
-        with patch("hermes_cli.debug._upload_paste_rs",
+        with patch("dobbie_cli.debug._upload_paste_rs",
                     side_effect=Exception("err1")), \
-             patch("hermes_cli.debug._upload_dpaste_com",
+             patch("dobbie_cli.debug._upload_dpaste_com",
                     side_effect=Exception("err2")):
             with pytest.raises(RuntimeError, match="Failed to upload"):
                 upload_to_pastebin("content")
@@ -112,10 +112,10 @@ class TestCaptureLogSnapshot:
 
 
 
-    def test_race_truncate_after_resolve_reports_empty(self, hermes_home, monkeypatch):
+    def test_race_truncate_after_resolve_reports_empty(self, dobbie_home, monkeypatch):
         """If the log is truncated between resolve and stat, say 'empty', not 'missing'."""
-        log_path = hermes_home / "logs" / "agent.log"
-        from hermes_cli import debug
+        log_path = dobbie_home / "logs" / "agent.log"
+        from dobbie_cli import debug
 
         monkeypatch.setattr(debug, "_resolve_log_path", lambda _name: log_path)
         log_path.write_text("")
@@ -126,15 +126,15 @@ class TestCaptureLogSnapshot:
         assert snap.tail_text == "(file empty)"
 
 
-    def test_keeps_first_line_when_truncation_on_boundary(self, hermes_home):
+    def test_keeps_first_line_when_truncation_on_boundary(self, dobbie_home):
         """When truncation lands on a line boundary, keep the first full line."""
-        from hermes_cli.debug import _capture_log_snapshot
+        from dobbie_cli.debug import _capture_log_snapshot
 
         # File must exceed the initial chunk_size (8192) used by the
         # backward-reading loop so the truncation path actually fires.
         line = "A" * 99 + "\n"  # 100 bytes per line
         num_lines = 200  # 20000 bytes
-        (hermes_home / "logs" / "agent.log").write_text(line * num_lines)
+        (dobbie_home / "logs" / "agent.log").write_text(line * num_lines)
 
         # max_bytes = 1000 = 100 * 10 → cut at byte 20000 - 1000 = 19000,
         # and byte 19000 - 1 is '\n'.  Boundary hit → keep all 10 lines.
@@ -149,54 +149,54 @@ class TestCaptureLogSnapshot:
 class TestMissingLogNote:
     """A missing log explains itself when the writer isn't this backend.
 
-    `hermes debug share` runs on the backend, so a desktop connected to a
+    `dobbie debug share` runs on the backend, so a desktop connected to a
     remote/docker/SSH backend can never contribute desktop.log. Reporting a
     bare absence sends triage after a client-side bug it cannot see.
     """
 
-    def test_backend_written_log_reports_plain_absence(self, hermes_home):
-        from hermes_cli.debug import _capture_log_snapshot
+    def test_backend_written_log_reports_plain_absence(self, dobbie_home):
+        from dobbie_cli.debug import _capture_log_snapshot
 
-        (hermes_home / "logs" / "agent.log").unlink()
+        (dobbie_home / "logs" / "agent.log").unlink()
 
         snap = _capture_log_snapshot("agent", tail_lines=10)
         assert snap.full_text is None
         assert snap.tail_text == "(file not found)"
 
-    def test_client_written_log_names_its_writer_and_path(self, hermes_home):
-        from hermes_cli.debug import _capture_log_snapshot
+    def test_client_written_log_names_its_writer_and_path(self, dobbie_home):
+        from dobbie_cli.debug import _capture_log_snapshot
 
-        (hermes_home / "logs" / "desktop.log").unlink()
+        (dobbie_home / "logs" / "desktop.log").unlink()
 
         snap = _capture_log_snapshot("desktop", tail_lines=10)
         assert snap.full_text is None
         assert "not on this host" in snap.tail_text
-        assert "Hermes Desktop" in snap.tail_text
+        assert "dobbie Desktop" in snap.tail_text
         # The reader needs the path to collect by hand on the client machine.
-        assert str(hermes_home / "logs" / "desktop.log") in snap.tail_text
+        assert str(dobbie_home / "logs" / "desktop.log") in snap.tail_text
 
-    def test_present_client_log_is_captured_normally(self, hermes_home):
+    def test_present_client_log_is_captured_normally(self, dobbie_home):
         """A local backend still reads desktop.log — the note is only for a miss."""
-        from hermes_cli.debug import _capture_log_snapshot
+        from dobbie_cli.debug import _capture_log_snapshot
 
         snap = _capture_log_snapshot("desktop", tail_lines=10)
         assert "backend spawned" in snap.tail_text
         assert "not on this host" not in snap.tail_text
 
-    def test_empty_client_log_is_empty_not_absent(self, hermes_home):
+    def test_empty_client_log_is_empty_not_absent(self, dobbie_home):
         """An empty file means the app ran and logged nothing — a different fact."""
-        from hermes_cli.debug import _capture_log_snapshot
+        from dobbie_cli.debug import _capture_log_snapshot
 
-        (hermes_home / "logs" / "desktop.log").write_text("")
+        (dobbie_home / "logs" / "desktop.log").write_text("")
 
         snap = _capture_log_snapshot("desktop", tail_lines=10)
         assert snap.tail_text == "(file empty)"
 
-    def test_report_carries_the_note_for_a_remote_backend(self, hermes_home):
+    def test_report_carries_the_note_for_a_remote_backend(self, dobbie_home):
         """The uploaded report — what people paste into support — must explain it."""
-        from hermes_cli.debug import collect_debug_report
+        from dobbie_cli.debug import collect_debug_report
 
-        (hermes_home / "logs" / "desktop.log").unlink()
+        (dobbie_home / "logs" / "desktop.log").unlink()
 
         report = collect_debug_report(log_lines=10, dump_text="dump\n")
         assert "--- desktop.log" in report
@@ -206,7 +206,7 @@ class TestMissingLogNote:
 
 
 # ---------------------------------------------------------------------------
-# Capture log redaction (force=True applies regardless of HERMES_REDACT_SECRETS)
+# Capture log redaction (force=True applies regardless of dobbie_REDACT_SECRETS)
 # ---------------------------------------------------------------------------
 
 # A vendor-prefixed token used across redaction tests. Long enough to clear
@@ -218,17 +218,17 @@ class TestCaptureLogSnapshotRedaction:
     """Pin upload-time redaction at the _capture_log_snapshot boundary."""
 
     @pytest.fixture
-    def hermes_home_with_secret(self, tmp_path, monkeypatch):
-        """Isolated HERMES_HOME whose agent.log contains a vendor-prefixed token."""
-        home = tmp_path / ".hermes"
+    def dobbie_home_with_secret(self, tmp_path, monkeypatch):
+        """Isolated DOBBIE_HOME whose agent.log contains a vendor-prefixed token."""
+        home = tmp_path / ".dobbie"
         home.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("DOBBIE_HOME", str(home))
         # Baseline fixture: no explicit env-var opinion. With the post-#17691
         # default of ON, the default-path tests below exercise the
         # secure-default behaviour. The `force=True` regression test
         # setenvs to "false" inline to prove force=True works even when
         # the runtime flag is disabled.
-        monkeypatch.delenv("HERMES_REDACT_SECRETS", raising=False)
+        monkeypatch.delenv("dobbie_REDACT_SECRETS", raising=False)
 
         logs_dir = home / "logs"
         logs_dir.mkdir()
@@ -239,8 +239,8 @@ class TestCaptureLogSnapshotRedaction:
         (logs_dir / "gateway.log").write_text("")
         return home
 
-    def test_default_redacts_tail_and_full_text(self, hermes_home_with_secret):
-        from hermes_cli.debug import _capture_log_snapshot
+    def test_default_redacts_tail_and_full_text(self, dobbie_home_with_secret):
+        from dobbie_cli.debug import _capture_log_snapshot
 
         snap = _capture_log_snapshot("agent", tail_lines=10)
 
@@ -249,8 +249,8 @@ class TestCaptureLogSnapshotRedaction:
         assert snap.full_text is not None
         assert _REDACT_FIXTURE_TOKEN not in snap.full_text
 
-    def test_redact_false_passes_through(self, hermes_home_with_secret):
-        from hermes_cli.debug import _capture_log_snapshot
+    def test_redact_false_passes_through(self, dobbie_home_with_secret):
+        from dobbie_cli.debug import _capture_log_snapshot
 
         snap = _capture_log_snapshot("agent", tail_lines=10, redact=False)
 
@@ -259,24 +259,24 @@ class TestCaptureLogSnapshotRedaction:
         assert _REDACT_FIXTURE_TOKEN in (snap.full_text or "")
 
     def test_force_true_works_when_redaction_disabled(
-        self, hermes_home_with_secret, monkeypatch
+        self, dobbie_home_with_secret, monkeypatch
     ):
         """Regression test: redact_sensitive_text short-circuits without force=True.
 
         If a future refactor drops `force=True` from `_redact_log_text`, this
         test fails immediately. Without `force=True`, the redactor returns the
-        input unchanged when HERMES_REDACT_SECRETS=false, and the share-time
+        input unchanged when dobbie_REDACT_SECRETS=false, and the share-time
         redaction feature ships silently broken for users who opted out of
         runtime redaction (e.g. developers working on the redactor itself).
         """
 
         # Force the runtime flag off so we're exercising the force=True path,
         # not the default-on path.
-        monkeypatch.setenv("HERMES_REDACT_SECRETS", "false")
+        monkeypatch.setenv("dobbie_REDACT_SECRETS", "false")
 
-        from hermes_cli.debug import _capture_log_snapshot
+        from dobbie_cli.debug import _capture_log_snapshot
 
-        assert os.environ.get("HERMES_REDACT_SECRETS", "") == "false"
+        assert os.environ.get("dobbie_REDACT_SECRETS", "") == "false"
 
         snap = _capture_log_snapshot("agent", tail_lines=10)
 
@@ -285,11 +285,11 @@ class TestCaptureLogSnapshotRedaction:
         assert _REDACT_FIXTURE_TOKEN not in snap.full_text
 
     def test_default_redacts_email_addresses_for_public_share(
-        self, hermes_home_with_secret
+        self, dobbie_home_with_secret
     ):
-        from hermes_cli.debug import _capture_log_snapshot
+        from dobbie_cli.debug import _capture_log_snapshot
 
-        log_path = hermes_home_with_secret / "logs" / "agent.log"
+        log_path = dobbie_home_with_secret / "logs" / "agent.log"
         log_path.write_text(
             "2026-04-12 17:00:00 INFO gateway.run: "
             "inbound message: platform=bluebubbles "
@@ -303,10 +303,10 @@ class TestCaptureLogSnapshotRedaction:
         assert snap.full_text is not None
         assert "person@example.com" not in snap.full_text
 
-    def test_no_redact_preserves_email_addresses(self, hermes_home_with_secret):
-        from hermes_cli.debug import _capture_log_snapshot
+    def test_no_redact_preserves_email_addresses(self, dobbie_home_with_secret):
+        from dobbie_cli.debug import _capture_log_snapshot
 
-        log_path = hermes_home_with_secret / "logs" / "agent.log"
+        log_path = dobbie_home_with_secret / "logs" / "agent.log"
         log_path.write_text(
             "2026-04-12 17:00:00 INFO gateway.run: "
             "inbound message: platform=bluebubbles "
@@ -319,9 +319,9 @@ class TestCaptureLogSnapshotRedaction:
         assert "person@example.com" in (snap.full_text or "")
 
     def test_capture_default_log_snapshots_threads_redact(
-        self, hermes_home_with_secret
+        self, dobbie_home_with_secret
     ):
-        from hermes_cli.debug import _capture_default_log_snapshots
+        from dobbie_cli.debug import _capture_default_log_snapshots
 
         snaps = _capture_default_log_snapshots(50)
 
@@ -330,9 +330,9 @@ class TestCaptureLogSnapshotRedaction:
         assert _REDACT_FIXTURE_TOKEN not in (snaps["agent"].full_text or "")
 
     def test_capture_default_log_snapshots_no_redact_passes_through(
-        self, hermes_home_with_secret
+        self, dobbie_home_with_secret
     ):
-        from hermes_cli.debug import _capture_default_log_snapshots
+        from dobbie_cli.debug import _capture_default_log_snapshots
 
         snaps = _capture_default_log_snapshots(50, redact=False)
 
@@ -347,16 +347,16 @@ class TestCaptureLogSnapshotRedaction:
 class TestCollectDebugReport:
     """Test the debug report builder."""
 
-    def test_report_includes_dump_output(self, hermes_home):
-        from hermes_cli.debug import collect_debug_report
+    def test_report_includes_dump_output(self, dobbie_home):
+        from dobbie_cli.debug import collect_debug_report
 
-        with patch("hermes_cli.dump.run_dump") as mock_dump:
+        with patch("dobbie_cli.dump.run_dump") as mock_dump:
             mock_dump.side_effect = lambda args: print(
-                "--- hermes dump ---\nversion: 0.8.0\n--- end dump ---"
+                "--- dobbie dump ---\nversion: 0.8.0\n--- end dump ---"
             )
             report = collect_debug_report(log_lines=50)
 
-        assert "--- hermes dump ---" in report
+        assert "--- dobbie dump ---" in report
         assert "version: 0.8.0" in report
 
 
@@ -367,9 +367,9 @@ class TestCollectDebugReport:
 class TestRunDebugShare:
     """Test the run_debug_share CLI handler."""
 
-    def test_share_sweeps_expired_pastes(self, hermes_home, capsys):
+    def test_share_sweeps_expired_pastes(self, dobbie_home, capsys):
         """Slash-command path should sweep old pending deletes before uploading."""
-        from hermes_cli.debug import run_debug_share
+        from dobbie_cli.debug import run_debug_share
 
         args = MagicMock()
         args.lines = 50
@@ -377,9 +377,9 @@ class TestRunDebugShare:
         args.local = False
         args.nous = False
 
-        with patch("hermes_cli.dump.run_dump"), \
-             patch("hermes_cli.debug._sweep_expired_pastes", return_value=(0, 0)) as mock_sweep, \
-             patch("hermes_cli.debug.upload_to_pastebin",
+        with patch("dobbie_cli.dump.run_dump"), \
+             patch("dobbie_cli.debug._sweep_expired_pastes", return_value=(0, 0)) as mock_sweep, \
+             patch("dobbie_cli.debug.upload_to_pastebin",
                     return_value="https://paste.rs/test"):
             run_debug_share(args)
 
@@ -388,9 +388,9 @@ class TestRunDebugShare:
 
 
 
-    def test_share_uploads_five_pastes(self, hermes_home, capsys):
+    def test_share_uploads_five_pastes(self, dobbie_home, capsys):
         """Successful share uploads report + agent.log + gateway.log + gui.log + desktop.log."""
-        from hermes_cli.debug import run_debug_share
+        from dobbie_cli.debug import run_debug_share
 
         args = MagicMock()
         args.lines = 50
@@ -405,10 +405,10 @@ class TestRunDebugShare:
             uploaded_content.append(content)
             return f"https://paste.rs/paste{call_count[0]}"
 
-        with patch("hermes_cli.dump.run_dump") as mock_dump, \
-             patch("hermes_cli.debug.upload_to_pastebin",
+        with patch("dobbie_cli.dump.run_dump") as mock_dump, \
+             patch("dobbie_cli.debug.upload_to_pastebin",
                     side_effect=_mock_upload):
-            mock_dump.side_effect = lambda a: print("--- hermes dump ---\nversion: test\n--- end dump ---")
+            mock_dump.side_effect = lambda a: print("--- dobbie dump ---\nversion: test\n--- end dump ---")
             run_debug_share(args)
 
         out = capsys.readouterr().out
@@ -427,16 +427,16 @@ class TestRunDebugShare:
 
         # Each log paste should start with the dump header
         agent_paste = uploaded_content[1]
-        assert "--- hermes dump ---" in agent_paste
+        assert "--- dobbie dump ---" in agent_paste
         assert "--- full agent.log ---" in agent_paste
         gateway_paste = uploaded_content[2]
-        assert "--- hermes dump ---" in gateway_paste
+        assert "--- dobbie dump ---" in gateway_paste
         assert "--- full gateway.log ---" in gateway_paste
         gui_paste = uploaded_content[3]
-        assert "--- hermes dump ---" in gui_paste
+        assert "--- dobbie dump ---" in gui_paste
         assert "--- full gui.log ---" in gui_paste
         desktop_paste = uploaded_content[4]
-        assert "--- hermes dump ---" in desktop_paste
+        assert "--- dobbie dump ---" in desktop_paste
         assert "--- full desktop.log ---" in desktop_paste
 
 
@@ -450,12 +450,12 @@ class TestRunDebugShareRedaction:
     """End-to-end: --no-redact flag, banner injection, default behavior."""
 
     @pytest.fixture
-    def hermes_home_with_secret(self, tmp_path, monkeypatch):
-        """Isolated HERMES_HOME whose agent.log contains a vendor-prefixed token."""
-        home = tmp_path / ".hermes"
+    def dobbie_home_with_secret(self, tmp_path, monkeypatch):
+        """Isolated DOBBIE_HOME whose agent.log contains a vendor-prefixed token."""
+        home = tmp_path / ".dobbie"
         home.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(home))
-        monkeypatch.delenv("HERMES_REDACT_SECRETS", raising=False)
+        monkeypatch.setenv("DOBBIE_HOME", str(home))
+        monkeypatch.delenv("dobbie_REDACT_SECRETS", raising=False)
 
         logs_dir = home / "logs"
         logs_dir.mkdir()
@@ -469,10 +469,10 @@ class TestRunDebugShareRedaction:
         return home
 
     def test_default_share_redacts_uploaded_content(
-        self, hermes_home_with_secret, capsys
+        self, dobbie_home_with_secret, capsys
     ):
         """The uploaded report and full-log pastes do not contain the raw token."""
-        from hermes_cli.debug import run_debug_share
+        from dobbie_cli.debug import run_debug_share
 
         args = MagicMock()
         args.lines = 50
@@ -487,9 +487,9 @@ class TestRunDebugShareRedaction:
             captured.append(content)
             return f"https://paste.rs/{len(captured)}"
 
-        with patch("hermes_cli.dump.run_dump"), \
-             patch("hermes_cli.debug._sweep_expired_pastes", return_value=(0, 0)), \
-             patch("hermes_cli.debug.upload_to_pastebin", side_effect=fake_upload):
+        with patch("dobbie_cli.dump.run_dump"), \
+             patch("dobbie_cli.debug._sweep_expired_pastes", return_value=(0, 0)), \
+             patch("dobbie_cli.debug.upload_to_pastebin", side_effect=fake_upload):
             run_debug_share(args)
 
         # At least the report plus one full log paste reached the upload path.
@@ -500,10 +500,10 @@ class TestRunDebugShareRedaction:
             )
 
     def test_default_share_includes_redaction_banner(
-        self, hermes_home_with_secret, capsys
+        self, dobbie_home_with_secret, capsys
     ):
         """Each upload-bound paste carries the visible redaction banner."""
-        from hermes_cli.debug import run_debug_share
+        from dobbie_cli.debug import run_debug_share
 
         args = MagicMock()
         args.lines = 50
@@ -518,9 +518,9 @@ class TestRunDebugShareRedaction:
             captured.append(content)
             return f"https://paste.rs/{len(captured)}"
 
-        with patch("hermes_cli.dump.run_dump"), \
-             patch("hermes_cli.debug._sweep_expired_pastes", return_value=(0, 0)), \
-             patch("hermes_cli.debug.upload_to_pastebin", side_effect=fake_upload):
+        with patch("dobbie_cli.dump.run_dump"), \
+             patch("dobbie_cli.debug._sweep_expired_pastes", return_value=(0, 0)), \
+             patch("dobbie_cli.debug.upload_to_pastebin", side_effect=fake_upload):
             run_debug_share(args)
 
         for content in captured:
@@ -529,10 +529,10 @@ class TestRunDebugShareRedaction:
             )
 
     def test_no_redact_flag_disables_redaction_and_banner(
-        self, hermes_home_with_secret, capsys
+        self, dobbie_home_with_secret, capsys
     ):
         """--no-redact preserves original log content and omits the banner."""
-        from hermes_cli.debug import run_debug_share
+        from dobbie_cli.debug import run_debug_share
 
         args = MagicMock()
         args.lines = 50
@@ -547,9 +547,9 @@ class TestRunDebugShareRedaction:
             captured.append(content)
             return f"https://paste.rs/{len(captured)}"
 
-        with patch("hermes_cli.dump.run_dump"), \
-             patch("hermes_cli.debug._sweep_expired_pastes", return_value=(0, 0)), \
-             patch("hermes_cli.debug.upload_to_pastebin", side_effect=fake_upload):
+        with patch("dobbie_cli.dump.run_dump"), \
+             patch("dobbie_cli.debug._sweep_expired_pastes", return_value=(0, 0)), \
+             patch("dobbie_cli.debug.upload_to_pastebin", side_effect=fake_upload):
             run_debug_share(args)
 
         # The agent.log paste should now contain the raw token.
@@ -569,7 +569,7 @@ class TestRunDebugShareRedaction:
 
 class TestRunDebug:
     def test_no_subcommand_shows_usage(self, capsys):
-        from hermes_cli.debug import run_debug
+        from dobbie_cli.debug import run_debug
 
         args = MagicMock()
         args.debug_command = None
@@ -577,12 +577,12 @@ class TestRunDebug:
         run_debug(args)
 
         out = capsys.readouterr().out
-        assert "hermes debug" in out
+        assert "dobbie debug" in out
         assert "share" in out
         assert "delete" in out
 
-    def test_share_subcommand_routes(self, hermes_home):
-        from hermes_cli.debug import run_debug
+    def test_share_subcommand_routes(self, dobbie_home):
+        from dobbie_cli.debug import run_debug
 
         args = MagicMock()
         args.debug_command = "share"
@@ -591,7 +591,7 @@ class TestRunDebug:
         args.local = True
         args.nous = False
 
-        with patch("hermes_cli.dump.run_dump"):
+        with patch("dobbie_cli.dump.run_dump"):
             run_debug(args)
 
 
@@ -605,25 +605,25 @@ class TestRunDebug:
 
 class TestExtractPasteId:
     def test_paste_rs_url(self):
-        from hermes_cli.debug import _extract_paste_id
+        from dobbie_cli.debug import _extract_paste_id
         assert _extract_paste_id("https://paste.rs/abc123") == "abc123"
 
 
     def test_empty_returns_none(self):
-        from hermes_cli.debug import _extract_paste_id
+        from dobbie_cli.debug import _extract_paste_id
         assert _extract_paste_id("") is None
 
 
 class TestDeletePaste:
     def test_delete_sends_delete_request(self):
-        from hermes_cli.debug import delete_paste
+        from dobbie_cli.debug import delete_paste
 
         mock_resp = MagicMock()
         mock_resp.status = 200
         mock_resp.__enter__ = lambda s: s
         mock_resp.__exit__ = MagicMock(return_value=False)
 
-        with patch("hermes_cli.debug.urllib.request.urlopen",
+        with patch("dobbie_cli.debug.urllib.request.urlopen",
                     return_value=mock_resp) as mock_open:
             result = delete_paste("https://paste.rs/abc123")
 
@@ -640,15 +640,15 @@ class TestScheduleAutoDelete:
     were observed in production.
 
     The new implementation is stateless: it records pending deletions to
-    ``~/.hermes/pastes/pending.json`` and lets ``_sweep_expired_pastes``
-    handle the DELETE requests synchronously on the next ``hermes debug``
+    ``~/.dobbie/pastes/pending.json`` and lets ``_sweep_expired_pastes``
+    handle the DELETE requests synchronously on the next ``dobbie debug``
     invocation.
     """
 
 
-    def test_records_pending_to_json(self, hermes_home):
+    def test_records_pending_to_json(self, dobbie_home):
         """Scheduled URLs are persisted to pending.json with expiration."""
-        from hermes_cli.debug import _schedule_auto_delete, _pending_file
+        from dobbie_cli.debug import _schedule_auto_delete, _pending_file
         import json
 
         _schedule_auto_delete(
@@ -672,9 +672,9 @@ class TestScheduleAutoDelete:
 
 
 
-    def test_dedupes_same_url(self, hermes_home):
+    def test_dedupes_same_url(self, dobbie_home):
         """Same URL recorded twice → one entry with the later expire_at."""
-        from hermes_cli.debug import _schedule_auto_delete, _load_pending
+        from dobbie_cli.debug import _schedule_auto_delete, _load_pending
 
         _schedule_auto_delete(["https://paste.rs/dup"], delay_seconds=10)
         _schedule_auto_delete(["https://paste.rs/dup"], delay_seconds=100)
@@ -688,8 +688,8 @@ class TestSweepExpiredPastes:
     """Test the opportunistic sweep that replaces the sleeping subprocess."""
 
 
-    def test_sweep_deletes_expired_entries(self, hermes_home):
-        from hermes_cli.debug import (
+    def test_sweep_deletes_expired_entries(self, dobbie_home):
+        from dobbie_cli.debug import (
             _sweep_expired_pastes,
             _save_pending,
             _load_pending,
@@ -708,7 +708,7 @@ class TestSweepExpiredPastes:
             delete_calls.append(url)
             return True
 
-        with patch("hermes_cli.debug.delete_paste", side_effect=fake_delete):
+        with patch("dobbie_cli.debug.delete_paste", side_effect=fake_delete):
             deleted, remaining = _sweep_expired_pastes()
 
         assert delete_calls == ["https://paste.rs/expired"]
@@ -719,8 +719,8 @@ class TestSweepExpiredPastes:
         urls = {e["url"] for e in entries}
         assert urls == {"https://paste.rs/future"}
 
-    def test_sweep_leaves_future_entries_alone(self, hermes_home):
-        from hermes_cli.debug import _sweep_expired_pastes, _save_pending
+    def test_sweep_leaves_future_entries_alone(self, dobbie_home):
+        from dobbie_cli.debug import _sweep_expired_pastes, _save_pending
         import time
 
         _save_pending([
@@ -728,16 +728,16 @@ class TestSweepExpiredPastes:
             {"url": "https://paste.rs/future2", "expire_at": time.time() + 7200},
         ])
 
-        with patch("hermes_cli.debug.delete_paste") as mock_delete:
+        with patch("dobbie_cli.debug.delete_paste") as mock_delete:
             deleted, remaining = _sweep_expired_pastes()
 
         mock_delete.assert_not_called()
         assert deleted == 0
         assert remaining == 2
 
-    def test_sweep_survives_network_failure(self, hermes_home):
+    def test_sweep_survives_network_failure(self, dobbie_home):
         """Failed DELETEs stay in pending.json until the 24h grace window."""
-        from hermes_cli.debug import (
+        from dobbie_cli.debug import (
             _sweep_expired_pastes,
             _save_pending,
             _load_pending,
@@ -749,7 +749,7 @@ class TestSweepExpiredPastes:
         ])
 
         with patch(
-            "hermes_cli.debug.delete_paste",
+            "dobbie_cli.debug.delete_paste",
             side_effect=Exception("network down"),
         ):
             deleted, remaining = _sweep_expired_pastes()
@@ -763,13 +763,13 @@ class TestSweepExpiredPastes:
 class TestRunDebugSweepsOnInvocation:
     """``run_debug`` must sweep expired pastes on every invocation."""
 
-    def test_run_debug_calls_sweep(self, hermes_home):
-        from hermes_cli.debug import run_debug
+    def test_run_debug_calls_sweep(self, dobbie_home):
+        from dobbie_cli.debug import run_debug
 
         args = MagicMock()
         args.debug_command = None  # default → prints help
 
-        with patch("hermes_cli.debug._sweep_expired_pastes") as mock_sweep:
+        with patch("dobbie_cli.debug._sweep_expired_pastes") as mock_sweep:
             run_debug(args)
 
         mock_sweep.assert_called_once()
@@ -778,12 +778,12 @@ class TestRunDebugSweepsOnInvocation:
 class TestRunDebugDelete:
 
     def test_handles_delete_failure(self, capsys):
-        from hermes_cli.debug import run_debug_delete
+        from dobbie_cli.debug import run_debug_delete
 
         args = MagicMock()
         args.urls = ["https://paste.rs/abc"]
 
-        with patch("hermes_cli.debug.delete_paste",
+        with patch("dobbie_cli.debug.delete_paste",
                     side_effect=Exception("network error")):
             run_debug_delete(args)
 
@@ -795,8 +795,8 @@ class TestShareIncludesAutoDelete:
     """Verify that run_debug_share schedules auto-deletion and prints TTL."""
 
 
-    def test_share_shows_privacy_notice(self, hermes_home, capsys):
-        from hermes_cli.debug import run_debug_share
+    def test_share_shows_privacy_notice(self, dobbie_home, capsys):
+        from dobbie_cli.debug import run_debug_share
 
         args = MagicMock()
         args.lines = 50
@@ -804,10 +804,10 @@ class TestShareIncludesAutoDelete:
         args.local = False
         args.nous = False
 
-        with patch("hermes_cli.dump.run_dump"), \
-             patch("hermes_cli.debug.upload_to_pastebin",
+        with patch("dobbie_cli.dump.run_dump"), \
+             patch("dobbie_cli.debug.upload_to_pastebin",
                     return_value="https://paste.rs/test"), \
-             patch("hermes_cli.debug._schedule_auto_delete"):
+             patch("dobbie_cli.debug._schedule_auto_delete"):
             run_debug_share(args)
 
         out = capsys.readouterr().out
@@ -823,18 +823,18 @@ class TestShareIncludesAutoDelete:
 class TestBuildDebugShare:
     """The shared core that returns structured paste URLs (not printed text).
 
-    Backs both ``hermes debug share`` (CLI) and ``POST /api/ops/debug-share``
+    Backs both ``dobbie debug share`` (CLI) and ``POST /api/ops/debug-share``
     (dashboard). The dashboard renders ``urls`` as real, copyable links, so the
     contract here is the return value, not stdout.
     """
 
 
 
-    def test_redaction_keeps_secrets_out_of_payload(self, hermes_home):
-        from hermes_cli.debug import build_debug_share
+    def test_redaction_keeps_secrets_out_of_payload(self, dobbie_home):
+        from dobbie_cli.debug import build_debug_share
 
         secret = "sk-proj-SUPERSECRETtoken1234567890"
-        (hermes_home / "logs" / "agent.log").write_text(
+        (dobbie_home / "logs" / "agent.log").write_text(
             f"line one\nauthorization token={secret}\nline three\n"
         )
 
@@ -844,17 +844,17 @@ class TestBuildDebugShare:
             uploaded.append(content)
             return "https://paste.rs/x"
 
-        with patch("hermes_cli.dump.run_dump"), patch(
-            "hermes_cli.debug.upload_to_pastebin", side_effect=_upload
-        ), patch("hermes_cli.debug._schedule_auto_delete"):
+        with patch("dobbie_cli.dump.run_dump"), patch(
+            "dobbie_cli.debug.upload_to_pastebin", side_effect=_upload
+        ), patch("dobbie_cli.debug._schedule_auto_delete"):
             result = build_debug_share(log_lines=50, redact=True)
 
         assert result.redacted is True
         joined = "\n".join(uploaded)
         assert secret not in joined, "secret leaked into upload payload"
 
-    def test_optional_log_failure_is_collected_not_raised(self, hermes_home):
-        from hermes_cli.debug import build_debug_share
+    def test_optional_log_failure_is_collected_not_raised(self, dobbie_home):
+        from dobbie_cli.debug import build_debug_share
 
         count = [0]
 
@@ -865,9 +865,9 @@ class TestBuildDebugShare:
                 raise RuntimeError("paste service hiccup")
             return f"https://paste.rs/p{count[0]}"
 
-        with patch("hermes_cli.dump.run_dump"), patch(
-            "hermes_cli.debug.upload_to_pastebin", side_effect=_upload
-        ), patch("hermes_cli.debug._schedule_auto_delete"):
+        with patch("dobbie_cli.dump.run_dump"), patch(
+            "dobbie_cli.debug.upload_to_pastebin", side_effect=_upload
+        ), patch("dobbie_cli.debug._schedule_auto_delete"):
             result = build_debug_share(log_lines=50, redact=True)
 
         assert "Report" in result.urls
@@ -882,22 +882,22 @@ class TestBuildDebugShare:
 
 class TestCollectShareBundle:
 
-    def test_no_redact_omits_banner(self, hermes_home):
-        from hermes_cli.debug import collect_share_bundle
+    def test_no_redact_omits_banner(self, dobbie_home):
+        from dobbie_cli.debug import collect_share_bundle
 
-        with patch("hermes_cli.dump.run_dump"):
+        with patch("dobbie_cli.dump.run_dump"):
             bundle = collect_share_bundle(log_lines=50, redact=False)
 
         assert "redacted at upload time" not in bundle["report"]
 
-    def test_redaction_keeps_secrets_out(self, hermes_home):
-        from hermes_cli.debug import collect_share_bundle
+    def test_redaction_keeps_secrets_out(self, dobbie_home):
+        from dobbie_cli.debug import collect_share_bundle
 
         secret = "sk-proj-abcdefghijklmnopqrstuvwxyz1234567890"
-        (hermes_home / "logs" / "agent.log").write_text(
+        (dobbie_home / "logs" / "agent.log").write_text(
             f"line one\nOPENAI_API_KEY={secret}\nline three\n"
         )
-        with patch("hermes_cli.dump.run_dump"):
+        with patch("dobbie_cli.dump.run_dump"):
             redacted = collect_share_bundle(log_lines=50, redact=True)
             unredacted = collect_share_bundle(log_lines=50, redact=False)
 
@@ -910,11 +910,11 @@ class TestCollectShareBundle:
 
 
 class TestBuildNousBundle:
-    def test_envelope_shape_and_gzip(self, hermes_home):
+    def test_envelope_shape_and_gzip(self, dobbie_home):
         import gzip
         import json as _json
 
-        from hermes_cli.debug import build_nous_bundle
+        from dobbie_cli.debug import build_nous_bundle
 
         files = {"report": "hello", "agent.log": "log line"}
         blob = build_nous_bundle(files, redact=True)
@@ -922,7 +922,7 @@ class TestBuildNousBundle:
         # It's gzip — magic bytes.
         assert blob[:2] == b"\x1f\x8b"
         envelope = _json.loads(gzip.decompress(blob).decode())
-        assert envelope["format"] == "hermes-debug-share/1"
+        assert envelope["format"] == "dobbie-debug-share/1"
         assert envelope["redacted"] is True
         assert envelope["files"] == files
         assert "created" in envelope
@@ -931,7 +931,7 @@ class TestBuildNousBundle:
         import gzip
         import json as _json
 
-        from hermes_cli.debug import build_nous_bundle
+        from dobbie_cli.debug import build_nous_bundle
 
         blob = build_nous_bundle({"report": "x"}, redact=False)
         envelope = _json.loads(gzip.decompress(blob).decode())
@@ -953,16 +953,16 @@ class TestRunDebugShareNous:
             setattr(a, k, v)
         return a
 
-    def test_nous_success_prints_view_url(self, hermes_home, capsys):
-        from hermes_cli.debug import run_debug_share
+    def test_nous_success_prints_view_url(self, dobbie_home, capsys):
+        from dobbie_cli.debug import run_debug_share
 
         res = {
             "id": "id-1",
             "viewUrl": "https://support.example.com/diagnostics/id-1",
             "expiresAt": "2026-06-20T00:00:00Z",
         }
-        with patch("hermes_cli.dump.run_dump"), patch(
-            "hermes_cli.diagnostics_upload.share_to_nous", return_value=res
+        with patch("dobbie_cli.dump.run_dump"), patch(
+            "dobbie_cli.diagnostics_upload.share_to_nous", return_value=res
         ) as share:
             run_debug_share(self._args())
 
@@ -974,11 +974,11 @@ class TestRunDebugShareNous:
         blob = share.call_args[0][0]
         assert isinstance(blob, (bytes, bytearray)) and blob[:2] == b"\x1f\x8b"
 
-    def test_nous_failure_suggests_local(self, hermes_home, capsys):
-        from hermes_cli.debug import run_debug_share
+    def test_nous_failure_suggests_local(self, dobbie_home, capsys):
+        from dobbie_cli.debug import run_debug_share
 
-        with patch("hermes_cli.dump.run_dump"), patch(
-            "hermes_cli.diagnostics_upload.share_to_nous",
+        with patch("dobbie_cli.dump.run_dump"), patch(
+            "dobbie_cli.diagnostics_upload.share_to_nous",
             side_effect=RuntimeError("service down"),
         ):
             with pytest.raises(SystemExit) as exc:
@@ -988,13 +988,13 @@ class TestRunDebugShareNous:
         assert "Nous upload failed" in err
         assert "--local" in err
 
-    def test_nous_does_not_touch_pastebin(self, hermes_home):
-        from hermes_cli.debug import run_debug_share
+    def test_nous_does_not_touch_pastebin(self, dobbie_home):
+        from dobbie_cli.debug import run_debug_share
 
         res = {"id": "id-1", "viewUrl": "https://v"}
-        with patch("hermes_cli.dump.run_dump"), patch(
-            "hermes_cli.diagnostics_upload.share_to_nous", return_value=res
-        ), patch("hermes_cli.debug.upload_to_pastebin") as paste:
+        with patch("dobbie_cli.dump.run_dump"), patch(
+            "dobbie_cli.diagnostics_upload.share_to_nous", return_value=res
+        ), patch("dobbie_cli.debug.upload_to_pastebin") as paste:
             run_debug_share(self._args())
         paste.assert_not_called()
 
@@ -1003,13 +1003,13 @@ class TestDebugSlashCommand:
     """`/debug [nous|local]` parsing in the CLI/TUI handler.
 
     The classic CLI and the TUI slash worker both dispatch through
-    ``HermesCLI.process_command`` → ``_handle_debug_command(cmd_original)``,
+    ``dobbieCLI.process_command`` → ``_handle_debug_command(cmd_original)``,
     which parses an optional destination word and builds the args namespace
     handed to ``run_debug_share``.
     """
 
     def _handler(self):
-        from hermes_cli.cli_commands_mixin import CLICommandsMixin
+        from dobbie_cli.cli_commands_mixin import CLICommandsMixin
 
         class _Stub(CLICommandsMixin):
             pass
@@ -1022,7 +1022,7 @@ class TestDebugSlashCommand:
         def _fake_run(args):
             captured.update(vars(args))
 
-        with patch("hermes_cli.debug.run_debug_share", _fake_run):
+        with patch("dobbie_cli.debug.run_debug_share", _fake_run):
             self._handler()(cmd_original)
         return captured
 
@@ -1047,7 +1047,7 @@ class TestDebugSlashCommand:
 
 
 class TestShareConsentGate:
-    """`hermes debug share` requires explicit consent before uploading.
+    """`dobbie debug share` requires explicit consent before uploading.
 
     Uses SimpleNamespace rather than MagicMock so ``args.yes`` is a real
     ``False`` — a MagicMock auto-provides a truthy ``.yes`` and would silently
@@ -1065,14 +1065,14 @@ class TestShareConsentGate:
 
 
 
-    def test_non_interactive_requires_yes(self, hermes_home, capsys, monkeypatch):
+    def test_non_interactive_requires_yes(self, dobbie_home, capsys, monkeypatch):
         """No TTY + no --yes → exit(1), never upload silently."""
-        from hermes_cli.debug import run_debug_share
+        from dobbie_cli.debug import run_debug_share
 
         monkeypatch.setattr("sys.stdin.isatty", lambda: False)
 
-        with patch("hermes_cli.dump.run_dump"), \
-             patch("hermes_cli.debug.upload_to_pastebin") as mock_upload:
+        with patch("dobbie_cli.dump.run_dump"), \
+             patch("dobbie_cli.debug.upload_to_pastebin") as mock_upload:
             with pytest.raises(SystemExit) as exc:
                 run_debug_share(self._args())
 
@@ -1083,17 +1083,17 @@ class TestShareConsentGate:
         assert "personal data" in err
 
 
-    def test_local_never_prompts(self, hermes_home, capsys, monkeypatch):
+    def test_local_never_prompts(self, dobbie_home, capsys, monkeypatch):
         """--local renders to stdout and must not prompt or upload."""
-        from hermes_cli.debug import run_debug_share
+        from dobbie_cli.debug import run_debug_share
 
         def _boom(_):
             raise AssertionError("input() must not be called for --local")
 
         monkeypatch.setattr("builtins.input", _boom)
 
-        with patch("hermes_cli.dump.run_dump"), \
-             patch("hermes_cli.debug.upload_to_pastebin") as mock_upload:
+        with patch("dobbie_cli.dump.run_dump"), \
+             patch("dobbie_cli.debug.upload_to_pastebin") as mock_upload:
             run_debug_share(self._args(local=True))
 
         mock_upload.assert_not_called()

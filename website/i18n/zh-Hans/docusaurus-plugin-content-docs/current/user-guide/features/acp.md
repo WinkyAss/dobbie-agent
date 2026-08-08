@@ -36,7 +36,7 @@ Hermes 使用专为编辑器工作流设计的精选 `hermes-acp` 工具集运�
 正常安装 Hermes 后，从安装检出目录添加 ACP 扩展：
 
 ```bash
-cd ~/.hermes/hermes-agent && uv pip install -e '.[acp]'
+cd ~/.hermes/dobbie-agent && uv pip install -e '.[acp]'
 ```
 
 这将安装 `agent-client-protocol` 依赖并启用：
@@ -189,7 +189,7 @@ Desktop 会在该 agent 的 **Activity log** 中实时渲染生命周期、工�
 ```json
 {
   "agent_servers": {
-    "hermes-agent": {
+    "dobbie-agent": {
       "type": "custom",
       "command": "hermes",
       "args": ["acp"]
@@ -311,7 +311,7 @@ ACP 桥接将这些选项映射到 Hermes 的内部审批语义——`allow_alwa
 
 - 对于手动/本地开发，验证自定义 `agent_servers` 命令是否指向 `hermes acp`。
 - Hermes 已安装且在 PATH 中。
-- ACP 扩展已安装（`cd ~/.hermes/hermes-agent && uv pip install -e '.[acp]'`）。
+- ACP 扩展已安装（`cd ~/.hermes/dobbie-agent && uv pip install -e '.[acp]'`）。
 
 ### ACP 启动后立即报错
 

@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import update_cmd
-from hermes_constants import venv_bin_dir, venv_python_path
+from dobbie_cli import update_cmd
+from dobbie_constants import venv_bin_dir, venv_python_path
 
 
 # ---------------------------------------------------------------------------
@@ -64,7 +64,7 @@ def test_commit_swaps_every_entry(tmp_path):
     assert (live / "agent" / "version.txt").read_text() == "new"
     assert (live / "tools" / "version.txt").read_text() == "new"
     # No staging/backup litter left behind.
-    assert not [p for p in os.listdir(live) if "hermes-update" in p]
+    assert not [p for p in os.listdir(live) if "dobbie-update" in p]
 
 
 def test_failed_swap_rolls_back_every_earlier_swap(tmp_path, monkeypatch):
@@ -119,7 +119,7 @@ def test_staging_clears_leftovers_from_an_interrupted_run(tmp_path):
     live, new = tmp_path / "live", tmp_path / "new"
     _live_tree(live, {"agent": "old"})
     _live_tree(new, {"agent": "new"})
-    stale = Path(f"{live / 'agent'}.hermes-update-staging")
+    stale = Path(f"{live / 'agent'}.dobbie-update-staging")
     stale.mkdir()
     (stale / "junk.txt").write_text("from a previous crash")
 
@@ -151,13 +151,13 @@ def test_venv_helpers_are_platform_consistent():
 
 
 def test_managed_uv_helper_delegates_to_the_shared_one():
-    from hermes_cli.managed_uv import _venv_python
+    from dobbie_cli.managed_uv import _venv_python
 
     v = Path("/opt/proj/venv")
     assert _venv_python(v) == venv_python_path(v)
 
 
-def test_no_open_coded_venv_layout_remains_in_hermes_cli():
+def test_no_open_coded_venv_layout_remains_in_dobbie_cli():
     """Fails if a new call site hand-rolls Scripts/bin again (#76105).
 
     Uses AST rather than substring matching: an earlier `"if" in line` version
@@ -169,10 +169,10 @@ def test_no_open_coded_venv_layout_remains_in_hermes_cli():
     (which branches on the host platform) would be the wrong tool there.
     """
     import ast
-    import hermes_cli
+    import dobbie_cli
 
     exempt = {"stdio.py"}
-    pkg = Path(hermes_cli.__file__).parent
+    pkg = Path(dobbie_cli.__file__).parent
     offenders = []
     for py in pkg.rglob("*.py"):
         if py.name in exempt:
@@ -188,7 +188,7 @@ def test_no_open_coded_venv_layout_remains_in_hermes_cli():
             if isinstance(node, ast.Constant) and node.value == "Scripts":
                 offenders.append(f"{py.relative_to(pkg)}:{node.lineno}")
     assert not offenders, (
-        "open-coded venv layout found (use hermes_constants.venv_bin_dir):\n"
+        "open-coded venv layout found (use dobbie_constants.venv_bin_dir):\n"
         + "\n".join(offenders)
     )
 
@@ -199,7 +199,7 @@ def test_no_open_coded_venv_layout_remains_in_hermes_cli():
 
 def test_top_level_files_are_swapped_atomically(tmp_path):
     """The repo root holds 20 first-party modules (run_agent.py, cli.py,
-    hermes_constants.py, ...). Covering only directories would leave exactly
+    dobbie_constants.py, ...). Covering only directories would leave exactly
     the bug class this PR closes."""
     live, new = tmp_path / "live", tmp_path / "new"
     live.mkdir()
@@ -218,7 +218,7 @@ def test_top_level_files_are_swapped_atomically(tmp_path):
     update_cmd._commit_staged_replacements(staged)
 
     assert (live / "run_agent.py").read_text() == "new"
-    assert not [p for p in os.listdir(live) if "hermes-update" in p]
+    assert not [p for p in os.listdir(live) if "dobbie-update" in p]
 
 
 def test_file_swap_failure_restores_the_original_file(tmp_path, monkeypatch):
@@ -290,7 +290,7 @@ def test_failed_staging_leaves_no_orphaned_copies(tmp_path, monkeypatch):
             raise
     monkeypatch.undo()
 
-    leftovers = [p for p in os.listdir(live) if "hermes-update" in p]
+    leftovers = [p for p in os.listdir(live) if "dobbie-update" in p]
     assert leftovers == [], f"orphaned staging copies: {leftovers}"
     # And nothing live was touched.
     for n in ("agent", "tools", "gateway"):
@@ -306,14 +306,14 @@ def test_atomic_replace_dir_still_works_as_a_shim(tmp_path):
     update_cmd._atomic_replace_dir(str(new / "ui-tui"), str(live / "ui-tui"))
 
     assert (live / "ui-tui" / "version.txt").read_text() == "new"
-    assert not [p for p in os.listdir(live) if "hermes-update" in p]
+    assert not [p for p in os.listdir(live) if "dobbie-update" in p]
 
 
 def test_venv_helpers_honour_an_explicit_platform_verdict():
     """Callers must be able to override the platform check (#76107 CI).
 
     The suite exercises Windows paths on Linux CI by patching predicates like
-    `hermes_cli.main._is_windows`. A helper that reads `sys.platform`
+    `dobbie_cli.main._is_windows`. A helper that reads `sys.platform`
     unconditionally silently drops those paths out of coverage -- and broke
     `test_verify_core_dependencies.py::test_uses_virtual_env_from_environment`,
     which patches `_is_windows` and then asserts on a `Scripts/python.exe`
@@ -335,10 +335,10 @@ def test_patched_is_windows_reaches_the_venv_path_derivation():
     """End-to-end: patching the module predicate must change the derived path."""
     from unittest.mock import patch
 
-    from hermes_cli import main as hermes_main
+    from dobbie_cli import main as dobbie_main
 
-    with patch.object(hermes_main, "_is_windows", return_value=True):
-        got = hermes_main._resolve_install_target_python(
+    with patch.object(dobbie_main, "_is_windows", return_value=True):
+        got = dobbie_main._resolve_install_target_python(
             ["uv", "pip"], env={"VIRTUAL_ENV": "/nope/venv"}
         )
     # The path doesn't exist so we get None, but the *derivation* must have
@@ -364,7 +364,7 @@ def test_staging_restores_backup_when_dst_is_missing(tmp_path, monkeypatch):
     live.mkdir()
     _live_tree(new, {"agent": "new"})
     # Simulate the crashed state: dst gone, backup holds the old tree.
-    backup = live / "agent.hermes-update-old"
+    backup = live / "agent.dobbie-update-old"
     backup.mkdir()
     (backup / "version.txt").write_text("old")
 
@@ -385,7 +385,7 @@ def test_staging_restores_backup_when_dst_is_missing(tmp_path, monkeypatch):
     staged = _stage_all(live, new, ["agent"])
     update_cmd._commit_staged_replacements(staged)
     assert (live / "agent" / "version.txt").read_text() == "new"
-    assert not [p for p in os.listdir(live) if "hermes-update" in p]
+    assert not [p for p in os.listdir(live) if "dobbie-update" in p]
 
 
 def test_commit_failure_plus_discard_leaves_no_staging_litter(tmp_path, monkeypatch):
@@ -426,7 +426,7 @@ def test_commit_failure_plus_discard_leaves_no_staging_litter(tmp_path, monkeypa
     for n in ("agent", "tools", "gateway"):
         assert (live / n / "version.txt").read_text() == "old"
     # ...and zero litter of any kind (staging OR backup).
-    litter = [p for p in os.listdir(live) if "hermes-update" in p]
+    litter = [p for p in os.listdir(live) if "dobbie-update" in p]
     assert litter == [], f"orphaned update litter: {litter}"
 
 

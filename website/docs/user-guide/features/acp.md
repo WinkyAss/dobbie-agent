@@ -40,7 +40,7 @@ It intentionally excludes things that do not fit typical editor UX, such as mess
 Install Hermes normally, then add the ACP extra from the install checkout:
 
 ```bash
-cd ~/.hermes/hermes-agent && uv pip install -e '.[acp]'
+cd ~/.hermes/dobbie-agent && uv pip install -e '.[acp]'
 ```
 
 This installs the `agent-client-protocol` dependency and enables:
@@ -204,7 +204,7 @@ Configure Hermes as a custom agent server in Zed settings:
 ```json
 {
   "agent_servers": {
-    "hermes-agent": {
+    "dobbie-agent": {
       "type": "custom",
       "command": "hermes",
       "args": ["acp"]
@@ -367,7 +367,7 @@ Check:
 
 - For manual/local development, verify the host command points to `hermes acp`.
 - Hermes is installed and on your PATH.
-- The ACP extra is installed (`cd ~/.hermes/hermes-agent && uv pip install -e '.[acp]'`).
+- The ACP extra is installed (`cd ~/.hermes/dobbie-agent && uv pip install -e '.[acp]'`).
 
 ### ACP starts but immediately errors
 

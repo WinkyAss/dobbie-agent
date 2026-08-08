@@ -1,6 +1,6 @@
-"""Tests for the stale-dashboard handling run at the end of ``hermes update``.
+"""Tests for the stale-dashboard handling run at the end of ``dobbie update``.
 
-``hermes update`` detects ``hermes dashboard`` processes left over from the
+``dobbie update`` detects ``dobbie dashboard`` processes left over from the
 previous version and kills them (SIGTERM + SIGKILL grace, or ``taskkill /F``
 on Windows).  Without this, the running backend silently serves stale Python
 against a freshly-updated JS bundle, producing 401s / empty data.
@@ -20,7 +20,7 @@ from unittest.mock import patch, MagicMock
 
 import pytest
 
-from hermes_cli.main import (
+from dobbie_cli.main import (
     _finish_dashboard_update_cleanup,
     _find_stale_dashboard_pids,
     _kill_stale_dashboard_processes,
@@ -31,13 +31,13 @@ from hermes_cli.main import (
 
 @pytest.fixture(autouse=True)
 def _refresh_bindings_against_live_module():
-    """Rebind module-level names to the *current* ``hermes_cli.main``.
+    """Rebind module-level names to the *current* ``dobbie_cli.main``.
 
     Other tests in the suite (notably ``test_env_loader.py`` and
-    ``test_skills_subparser.py``) reload or delete ``hermes_cli.main`` from
+    ``test_skills_subparser.py``) reload or delete ``dobbie_cli.main`` from
     ``sys.modules``.  When that happens on the same xdist worker before we
-    run, our top-of-file ``from hermes_cli.main import ...`` bindings end
-    up pointing at the *old* module object.  ``patch(\"hermes_cli.main.X\")``
+    run, our top-of-file ``from dobbie_cli.main import ...`` bindings end
+    up pointing at the *old* module object.  ``patch(\"dobbie_cli.main.X\")``
     then patches the *new* module, but the function we call still resolves
     ``_find_stale_dashboard_pids`` via its stale ``__globals__``, so every
     patch becomes a no-op and the kill path silently returns early.
@@ -53,9 +53,9 @@ def _refresh_bindings_against_live_module():
     global _restart_managed_dashboard_service
     global _warn_stale_dashboard_processes
 
-    live = sys.modules.get("hermes_cli.main")
+    live = sys.modules.get("dobbie_cli.main")
     if live is None:
-        live = importlib.import_module("hermes_cli.main")
+        live = importlib.import_module("dobbie_cli.main")
 
     _finish_dashboard_update_cleanup = live._finish_dashboard_update_cleanup
     _find_stale_dashboard_pids = live._find_stale_dashboard_pids
@@ -96,8 +96,8 @@ class TestFindStaleDashboardPids:
             mock_run.return_value = MagicMock(
                 returncode=0,
                 stdout="\n".join([
-                    _ps_line(os.getpid(), "python3 -m hermes_cli.main dashboard"),
-                    _ps_line(12345, "hermes dashboard --port 9119"),
+                    _ps_line(os.getpid(), "python3 -m dobbie_cli.main dashboard"),
+                    _ps_line(12345, "dobbie dashboard --port 9119"),
                 ]) + "\n",
                 stderr="",
             )
@@ -133,7 +133,7 @@ class TestKillStaleDashboardPosix:
                 raise ProcessLookupError
             # SIGTERM itself: succeed silently.
 
-        with patch("hermes_cli.main._find_stale_dashboard_pids",
+        with patch("dobbie_cli.main._find_stale_dashboard_pids",
                    return_value=[12345, 12346]), \
              patch("os.kill", side_effect=fake_kill), \
              patch("time.sleep"):
@@ -164,31 +164,31 @@ class TestKillStaleDashboardPosix:
 
         def fake_run(args, *a, **kw):
             calls.append(list(args))
-            if args == ["systemctl", "--user", "list-unit-files", "hermes-dashboard.service", "--no-legend", "--no-pager"]:
-                return MagicMock(returncode=0, stdout="hermes-dashboard.service enabled enabled\n", stderr="")
-            if args == ["systemctl", "--user", "is-active", "hermes-dashboard.service"]:
+            if args == ["systemctl", "--user", "list-unit-files", "dobbie-dashboard.service", "--no-legend", "--no-pager"]:
+                return MagicMock(returncode=0, stdout="dobbie-dashboard.service enabled enabled\n", stderr="")
+            if args == ["systemctl", "--user", "is-active", "dobbie-dashboard.service"]:
                 return MagicMock(returncode=0, stdout="active\n", stderr="")
-            if args == ["systemctl", "--user", "is-enabled", "hermes-dashboard.service"]:
+            if args == ["systemctl", "--user", "is-enabled", "dobbie-dashboard.service"]:
                 return MagicMock(returncode=0, stdout="enabled\n", stderr="")
-            if args == ["systemctl", "--user", "restart", "hermes-dashboard.service"]:
+            if args == ["systemctl", "--user", "restart", "dobbie-dashboard.service"]:
                 return MagicMock(returncode=0, stdout="", stderr="")
             raise AssertionError(f"unexpected subprocess.run call: {args}")
 
         with patch("subprocess.run", side_effect=fake_run), \
-             patch("hermes_cli.main._find_stale_dashboard_pids", return_value=[12345]) as find_pids, \
+             patch("dobbie_cli.main._find_stale_dashboard_pids", return_value=[12345]) as find_pids, \
              patch("os.kill") as kill:
             _kill_stale_dashboard_processes(restart_managed=True)
 
         assert calls == [
-            ["systemctl", "--user", "list-unit-files", "hermes-dashboard.service", "--no-legend", "--no-pager"],
-            ["systemctl", "--user", "is-active", "hermes-dashboard.service"],
-            ["systemctl", "--user", "is-enabled", "hermes-dashboard.service"],
-            ["systemctl", "--user", "restart", "hermes-dashboard.service"],
+            ["systemctl", "--user", "list-unit-files", "dobbie-dashboard.service", "--no-legend", "--no-pager"],
+            ["systemctl", "--user", "is-active", "dobbie-dashboard.service"],
+            ["systemctl", "--user", "is-enabled", "dobbie-dashboard.service"],
+            ["systemctl", "--user", "restart", "dobbie-dashboard.service"],
         ]
         assert all(call[:1] != ["sudo"] and call[:2] != ["systemctl"] for call in calls)
         find_pids.assert_not_called()
         kill.assert_not_called()
-        assert "✓ restarted hermes-dashboard.service" in capsys.readouterr().out
+        assert "✓ restarted dobbie-dashboard.service" in capsys.readouterr().out
 
 
 
@@ -203,7 +203,7 @@ class TestKillStaleDashboardWindows:
             # taskkill returns 0 on success
             return MagicMock(returncode=0, stdout="", stderr="")
 
-        with patch("hermes_cli.main._find_stale_dashboard_pids",
+        with patch("dobbie_cli.main._find_stale_dashboard_pids",
                    return_value=[12345, 12346]), \
              patch("subprocess.run", side_effect=fake_run) as mock_run:
             _kill_stale_dashboard_processes()
@@ -235,7 +235,7 @@ class TestDashboardUpdateCleanup:
 
     def test_all_failed_stops_do_not_claim_the_dashboard_was_stopped(self, capsys):
         with patch(
-            "hermes_cli.main._kill_stale_dashboard_processes",
+            "dobbie_cli.main._kill_stale_dashboard_processes",
             return_value={"matched": [12345], "killed": [], "failed": [(12345, "denied")],
                           "unrecovered": []},
         ):
@@ -246,7 +246,7 @@ class TestDashboardUpdateCleanup:
 
 class TestWindowsWmicEncoding:
     """Regression tests for #17049 — the Windows wmic branch must not crash
-    `hermes update` on non-UTF-8 system locales (e.g. cp936 on zh-CN).
+    `dobbie update` on non-UTF-8 system locales (e.g. cp936 on zh-CN).
     """
 
     def test_wmic_invoked_with_utf8_ignore_errors(self, monkeypatch):
@@ -258,7 +258,7 @@ class TestWindowsWmicEncoding:
             mock_run.return_value = MagicMock(
                 returncode=0,
                 stdout=(
-                    "CommandLine=python -m hermes_cli.main dashboard\n"
+                    "CommandLine=python -m dobbie_cli.main dashboard\n"
                     "ProcessId=12345\n"
                 ),
                 stderr="",
@@ -286,7 +286,7 @@ class TestSupervisedBackendRestart:
     Restart=on-failure never fires on its own."""
 
     def _live(self):
-        return sys.modules["hermes_cli.main"]
+        return sys.modules["dobbie_cli.main"]
 
     def test_supervised_pid_restarts_owning_unit(self, capsys):
         """A killed PID whose cgroup names a custom unit → systemctl restart."""
@@ -299,19 +299,19 @@ class TestSupervisedBackendRestart:
         with patch.object(live, "_restart_managed_dashboard_service", return_value=False), \
              patch.object(live, "_find_stale_dashboard_pids", return_value=[4321]), \
              patch.object(live, "_get_pid_cgroup_path",
-                          return_value="/system.slice/hermes-serve.service"), \
+                          return_value="/system.slice/dobbie-serve.service"), \
              patch.object(live, "_get_systemd_service_for_pid",
-                          return_value="hermes-serve.service"), \
+                          return_value="dobbie-serve.service"), \
              patch.object(live, "_try_restart_systemd_service", return_value=True) as restart, \
              patch("os.kill", side_effect=fake_kill), \
              patch("time.sleep"):
             _kill_stale_dashboard_processes(restart_managed=True)
 
         restart.assert_called_once_with(
-            "hermes-serve.service", "/system.slice/hermes-serve.service"
+            "dobbie-serve.service", "/system.slice/dobbie-serve.service"
         )
         out = capsys.readouterr().out
-        assert "✓ restarted systemd service hermes-serve.service" in out
+        assert "✓ restarted systemd service dobbie-serve.service" in out
         # Supervised restart succeeded — no manual hint.
         assert "when you're ready" not in out
 
@@ -321,7 +321,7 @@ class TestManualBackendRespawn:
     kill and are respawned detached after the update (#40449)."""
 
     def _live(self):
-        return sys.modules["hermes_cli.main"]
+        return sys.modules["dobbie_cli.main"]
 
 
     def test_argv_capture_failure_falls_back_to_hint(self, capsys):
@@ -348,7 +348,7 @@ class TestManualBackendRespawn:
     def test_respawn_adds_no_open_to_dashboard_commands(self, tmp_path, monkeypatch):
         """Respawned `dashboard` argv gains --no-open; `serve` argv untouched."""
         live = self._live()
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+        monkeypatch.setenv("DOBBIE_HOME", str(tmp_path / ".dobbie"))
         spawned: list[list[str]] = []
 
         class _FakePopen:
@@ -357,22 +357,22 @@ class TestManualBackendRespawn:
 
         with patch.object(live.subprocess, "Popen", _FakePopen):
             failed = live._respawn_dashboard_processes([
-                ["hermes", "dashboard", "--port", "8300"],
-                ["hermes", "serve", "--host", "0.0.0.0"],
+                ["dobbie", "dashboard", "--port", "8300"],
+                ["dobbie", "serve", "--host", "0.0.0.0"],
             ])
 
         assert failed == []
-        assert spawned[0] == ["hermes", "dashboard", "--port", "8300", "--no-open"]
-        assert spawned[1] == ["hermes", "serve", "--host", "0.0.0.0"]
+        assert spawned[0] == ["dobbie", "dashboard", "--port", "8300", "--no-open"]
+        assert spawned[1] == ["dobbie", "serve", "--host", "0.0.0.0"]
 
     def test_respawn_failure_returned(self, tmp_path, monkeypatch, capsys):
         live = self._live()
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+        monkeypatch.setenv("DOBBIE_HOME", str(tmp_path / ".dobbie"))
 
         with patch.object(live.subprocess, "Popen", side_effect=OSError("no such file")):
-            failed = live._respawn_dashboard_processes([["hermes", "serve"]])
+            failed = live._respawn_dashboard_processes([["dobbie", "serve"]])
 
-        assert failed == [["hermes", "serve"]]
+        assert failed == [["dobbie", "serve"]]
         out = capsys.readouterr().out
         assert "✗ failed to restart" in out
 
@@ -381,12 +381,12 @@ class TestCmdlineCapture:
     """_dashboard_cmdline_for_pid reads /proc on Linux, ps on macOS."""
 
     def _live(self):
-        return sys.modules["hermes_cli.main"]
+        return sys.modules["dobbie_cli.main"]
 
     def test_reads_proc_cmdline_when_available(self, tmp_path, monkeypatch):
         live = self._live()
         proc_file = tmp_path / "cmdline"
-        proc_file.write_bytes(b"/usr/bin/python3\x00-m\x00hermes_cli.main\x00serve\x00")
+        proc_file.write_bytes(b"/usr/bin/python3\x00-m\x00dobbie_cli.main\x00serve\x00")
 
         real_exists = os.path.exists
 
@@ -406,20 +406,20 @@ class TestCmdlineCapture:
              patch("builtins.open", fake_open):
             argv = live._dashboard_cmdline_for_pid(777)
 
-        assert argv == ["/usr/bin/python3", "-m", "hermes_cli.main", "serve"]
+        assert argv == ["/usr/bin/python3", "-m", "dobbie_cli.main", "serve"]
 
     def test_falls_back_to_ps_without_proc(self, monkeypatch):
         live = self._live()
 
         def fake_run(args, *a, **kw):
             assert args == ["ps", "-p", "888", "-o", "command="]
-            return MagicMock(returncode=0, stdout="hermes serve --port 8300\n", stderr="")
+            return MagicMock(returncode=0, stdout="dobbie serve --port 8300\n", stderr="")
 
         with patch.object(live.os.path, "exists", return_value=False), \
              patch("subprocess.run", side_effect=fake_run):
             argv = live._dashboard_cmdline_for_pid(888)
 
-        assert argv == ["hermes", "serve", "--port", "8300"]
+        assert argv == ["dobbie", "serve", "--port", "8300"]
 
     def test_returns_none_on_windows(self, monkeypatch):
         live = self._live()

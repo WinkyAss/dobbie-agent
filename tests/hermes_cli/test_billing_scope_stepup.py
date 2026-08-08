@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-import hermes_cli.auth as auth
-from hermes_cli.auth import (
+import dobbie_cli.auth as auth
+from dobbie_cli.auth import (
     NOUS_BILLING_MANAGE_SCOPE,
     nous_token_has_billing_scope,
     step_up_nous_billing_scope,
@@ -53,7 +53,7 @@ def test_step_up_requests_billing_scope_and_reuses_prior_urls(monkeypatch, _stub
             "scope": "inference:invoke tool:invoke",
             "portal_base_url": "https://preview.example.com",
             "inference_base_url": "https://inf.example.com",
-            "client_id": "hermes-cli",
+            "client_id": "dobbie-cli",
         },
     )
     captured = {}
@@ -72,7 +72,7 @@ def test_step_up_requests_billing_scope_and_reuses_prior_urls(monkeypatch, _stub
     assert "inference:invoke" in captured["scope"].split()
     # Reuses the prior credential's deployment URLs (so a preview stays a preview).
     assert captured["portal_base_url"] == "https://preview.example.com"
-    assert captured["client_id"] == "hermes-cli"
+    assert captured["client_id"] == "dobbie-cli"
 
 
 # ---------------------------------------------------------------------------

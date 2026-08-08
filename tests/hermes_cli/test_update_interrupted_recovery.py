@@ -1,7 +1,7 @@
 """Tests for interrupted-install self-heal (the ``.update-incomplete`` marker).
 
 Covers the breadcrumb lifecycle and the launch-time recovery guard added so a
-``hermes update`` killed mid-install (Ctrl-C, terminal close, WSL OOM) gets
+``dobbie update`` killed mid-install (Ctrl-C, terminal close, WSL OOM) gets
 finished automatically on the next launch instead of leaving a half-built venv.
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import hermes_cli.main as m
+import dobbie_cli.main as m
 
 
 def test_marker_round_trip(tmp_path, monkeypatch):
@@ -40,7 +40,7 @@ def _stub_install_env(monkeypatch, m, seen):
 
     monkeypatch.setattr(m.subprocess, "run", lambda *a, **k: R())
     monkeypatch.setattr(m, "_is_termux_env", lambda *a, **k: False)
-    monkeypatch.setattr("hermes_cli.managed_uv.ensure_uv", lambda: None)
+    monkeypatch.setattr("dobbie_cli.managed_uv.ensure_uv", lambda: None)
     monkeypatch.setattr(
         m,
         "_install_python_dependencies_with_optional_fallback",
@@ -61,12 +61,12 @@ def test_recovery_self_lock_does_not_clear_core_marker_via_import_probes(
 
     scripts_dir = tmp_path / "venv" / "Scripts"
     scripts_dir.mkdir(parents=True)
-    shim = scripts_dir / "hermes.exe"
+    shim = scripts_dir / "dobbie.exe"
     shim.write_text("")
 
     monkeypatch.setattr(m, "_is_windows", lambda: True)
     monkeypatch.setattr(m, "_venv_scripts_dir", lambda: scripts_dir)
-    monkeypatch.setattr(m, "_hermes_exe_shims", lambda d: [shim])
+    monkeypatch.setattr(m, "_dobbie_exe_shims", lambda d: [shim])
     monkeypatch.setattr(
         m,
         "_default_venv_install_target",

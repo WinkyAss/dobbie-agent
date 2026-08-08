@@ -1,4 +1,4 @@
-"""Tests for hermes backup and import commands."""
+"""Tests for dobbie backup and import commands."""
 
 import json
 import os
@@ -16,7 +16,7 @@ import pytest
 # ---------------------------------------------------------------------------
 
 def _advance_backup_clock(seconds: float = 1.1) -> None:
-    """Skew hermes_cli.backup's datetime forward instead of sleeping.
+    """Skew dobbie_cli.backup's datetime forward instead of sleeping.
 
     Snapshot ids have 1-second resolution; tests that need two distinct
     timestamps previously slept >1s. This installs (once) a datetime shim in
@@ -24,12 +24,12 @@ def _advance_backup_clock(seconds: float = 1.1) -> None:
     """
     import datetime as _dt
 
-    import hermes_cli.backup as _backup
+    import dobbie_cli.backup as _backup
 
-    shim = getattr(_backup.datetime, "_hermes_test_shim", None)
+    shim = getattr(_backup.datetime, "_dobbie_test_shim", None)
     if shim is None:
         class _ShimDatetime(_dt.datetime):
-            _hermes_test_shim = True
+            _dobbie_test_shim = True
             _offset = _dt.timedelta(0)
 
             @classmethod
@@ -43,11 +43,11 @@ def _advance_backup_clock(seconds: float = 1.1) -> None:
     shim._offset += _dt.timedelta(seconds=seconds)
 
 
-def _make_hermes_tree(root: Path) -> None:
-    """Create a realistic ~/.hermes directory structure for testing."""
+def _make_dobbie_tree(root: Path) -> None:
+    """Create a realistic ~/.dobbie directory structure for testing."""
     (root / "config.yaml").write_text("model:\n  provider: openrouter\n")
     (root / ".env").write_text("OPENROUTER_API_KEY=sk-test-123\n")
-    for db_name in ("memory_store.db", "hermes_state.db"):
+    for db_name in ("memory_store.db", "dobbie_state.db"):
         with sqlite3.connect(root / db_name) as conn:
             conn.execute("CREATE TABLE sample (value TEXT)")
             conn.execute("INSERT INTO sample VALUES ('test')")
@@ -79,11 +79,11 @@ def _make_hermes_tree(root: Path) -> None:
     (root / "profiles" / "coder" / "config.yaml").write_text("model:\n  provider: anthropic\n")
     (root / "profiles" / "coder" / ".env").write_text("ANTHROPIC_API_KEY=sk-ant-123\n")
 
-    # hermes-agent repo (should be EXCLUDED)
-    (root / "hermes-agent").mkdir(exist_ok=True)
-    (root / "hermes-agent" / "run_agent.py").write_text("# big file\n")
-    (root / "hermes-agent" / ".git").mkdir()
-    (root / "hermes-agent" / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
+    # dobbie-agent repo (should be EXCLUDED)
+    (root / "dobbie-agent").mkdir(exist_ok=True)
+    (root / "dobbie-agent" / "run_agent.py").write_text("# big file\n")
+    (root / "dobbie-agent" / ".git").mkdir()
+    (root / "dobbie-agent" / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
 
     # __pycache__ (should be EXCLUDED)
     (root / "plugins").mkdir(exist_ok=True)
@@ -110,22 +110,22 @@ def _symlink_file_or_skip(link: Path, target: Path) -> None:
 # ---------------------------------------------------------------------------
 
 class TestShouldExclude:
-    def test_excludes_hermes_agent(self):
-        from hermes_cli.backup import _should_exclude
-        assert _should_exclude(Path("hermes-agent/run_agent.py"))
-        assert _should_exclude(Path("hermes-agent/.git/HEAD"))
+    def test_excludes_dobbie_agent(self):
+        from dobbie_cli.backup import _should_exclude
+        assert _should_exclude(Path("dobbie-agent/run_agent.py"))
+        assert _should_exclude(Path("dobbie-agent/.git/HEAD"))
 
 
     def test_excludes_backups_dir(self):
         """backups/ is excluded so pre-update backups don't nest exponentially."""
-        from hermes_cli.backup import _should_exclude
+        from dobbie_cli.backup import _should_exclude
         assert _should_exclude(Path("backups/pre-update-2026-04-27-063400.zip"))
 
     def test_excludes_sqlite_sidecars(self):
         """SQLite WAL/SHM/journal sidecars must not ship alongside the
         safe-copied .db — pairing a fresh snapshot with stale sidecar state
         produces a torn restore."""
-        from hermes_cli.backup import _should_exclude
+        from dobbie_cli.backup import _should_exclude
         assert _should_exclude(Path("state.db-wal"))
         assert _should_exclude(Path("state.db-shm"))
         assert _should_exclude(Path("state.db-journal"))
@@ -145,11 +145,11 @@ class TestBackup:
         """SQLite staging temp files must be created on the output zip's
         filesystem (dir=out_path.parent), NOT the system /tmp default — a
         small tmpfs there silently drops large DBs from the backup (#35376)."""
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        _make_hermes_tree(hermes_home)
+        dobbie_home = tmp_path / ".dobbie"
+        dobbie_home.mkdir()
+        _make_dobbie_tree(dobbie_home)
 
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
         out_dir = tmp_path / "external-drive"
@@ -157,7 +157,7 @@ class TestBackup:
         out_zip = out_dir / "backup.zip"
         args = Namespace(output=str(out_zip))
 
-        import hermes_cli.backup as backup_mod
+        import dobbie_cli.backup as backup_mod
         staged_dirs = []
         real_ntf = backup_mod.tempfile.NamedTemporaryFile
 
@@ -176,17 +176,17 @@ class TestBackup:
     def test_pre_update_db_snapshots_staged_beside_output_zip(self, tmp_path, monkeypatch):
         """The pre-update/pre-migration zip path (_write_full_zip_backup) must
         also stage SQLite snapshots beside its output zip, not in /tmp."""
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        _make_hermes_tree(hermes_home)
+        dobbie_home = tmp_path / ".dobbie"
+        dobbie_home.mkdir()
+        _make_dobbie_tree(dobbie_home)
 
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
-        out_zip = hermes_home / "backups" / "pre-update-test.zip"
+        out_zip = dobbie_home / "backups" / "pre-update-test.zip"
         out_zip.parent.mkdir(parents=True, exist_ok=True)
 
-        import hermes_cli.backup as backup_mod
+        import dobbie_cli.backup as backup_mod
         staged_dirs = []
         real_ntf = backup_mod.tempfile.NamedTemporaryFile
 
@@ -195,7 +195,7 @@ class TestBackup:
             return real_ntf(*a, **kw)
 
         monkeypatch.setattr(backup_mod.tempfile, "NamedTemporaryFile", _spy)
-        result = backup_mod._write_full_zip_backup(out_zip, hermes_home)
+        result = backup_mod._write_full_zip_backup(out_zip, dobbie_home)
 
         assert result is not None
         assert staged_dirs, "no SQLite snapshot was staged"
@@ -207,21 +207,21 @@ class TestBackup:
 
 
     def test_skips_symlinked_files(self, tmp_path, monkeypatch):
-        """Backup must not dereference symlinks and leak files outside HERMES_HOME."""
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        _make_hermes_tree(hermes_home)
+        """Backup must not dereference symlinks and leak files outside DOBBIE_HOME."""
+        dobbie_home = tmp_path / ".dobbie"
+        dobbie_home.mkdir()
+        _make_dobbie_tree(dobbie_home)
         outside = tmp_path / "outside-secret.txt"
         outside.write_text("outside secret\n")
-        _symlink_file_or_skip(hermes_home / "skills" / "outside-link.txt", outside)
+        _symlink_file_or_skip(dobbie_home / "skills" / "outside-link.txt", outside)
 
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
         out_zip = tmp_path / "backup.zip"
         args = Namespace(output=str(out_zip))
 
-        from hermes_cli.backup import run_backup
+        from dobbie_cli.backup import run_backup
         run_backup(args)
 
         with zipfile.ZipFile(out_zip, "r") as zf:
@@ -241,8 +241,8 @@ class TestValidateBackupZip:
                 zf.writestr(name, "dummy")
 
     def test_state_db_passes(self, tmp_path):
-        """A zip containing state.db is accepted as a valid Hermes backup."""
-        from hermes_cli.backup import _validate_backup_zip
+        """A zip containing state.db is accepted as a valid dobbie backup."""
+        from dobbie_cli.backup import _validate_backup_zip
         zip_path = tmp_path / "backup.zip"
         self._make_zip(zip_path, ["state.db", "sessions/abc.json"])
         with zipfile.ZipFile(zip_path, "r") as zf:
@@ -274,13 +274,13 @@ class TestImport:
         """The skip is matched by basename, so a named profile's
         gateway_state.json (profiles/<name>/gateway_state.json) is preserved
         the same way the root profile's is."""
-        hermes_home = tmp_path / ".hermes"
-        (hermes_home / "profiles" / "coder").mkdir(parents=True)
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        dobbie_home = tmp_path / ".dobbie"
+        (dobbie_home / "profiles" / "coder").mkdir(parents=True)
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
         live_state = '{"gateway_state": "running"}'
-        (hermes_home / "profiles" / "coder" / "gateway_state.json").write_text(live_state)
+        (dobbie_home / "profiles" / "coder" / "gateway_state.json").write_text(live_state)
 
         zip_path = tmp_path / "backup.zip"
         self._make_backup_zip(zip_path, {
@@ -291,27 +291,27 @@ class TestImport:
 
         args = Namespace(zipfile=str(zip_path), force=True)
 
-        from hermes_cli.backup import run_import
+        from dobbie_cli.backup import run_import
         run_import(args)
 
         # Profile config is restored, but its live gateway state is preserved.
-        assert (hermes_home / "profiles" / "coder" / "config.yaml").read_text() == "model: anthropic\n"
+        assert (dobbie_home / "profiles" / "coder" / "config.yaml").read_text() == "model: anthropic\n"
         assert (
-            hermes_home / "profiles" / "coder" / "gateway_state.json"
+            dobbie_home / "profiles" / "coder" / "gateway_state.json"
         ).read_text() == live_state
 
     def test_preserves_runtime_pid_and_process_files(self, tmp_path, monkeypatch):
         """gateway.pid / cron.pid / gateway.lock / processes.json from a backup
         reference the source machine's process namespace and must never be
         written over the target's."""
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        dobbie_home = tmp_path / ".dobbie"
+        dobbie_home.mkdir()
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
         # Live runtime files belonging to the target's own processes.
-        (hermes_home / "gateway.pid").write_text("4242")
-        (hermes_home / "processes.json").write_text('{"live": true}')
+        (dobbie_home / "gateway.pid").write_text("4242")
+        (dobbie_home / "processes.json").write_text('{"live": true}')
 
         zip_path = tmp_path / "backup.zip"
         self._make_backup_zip(zip_path, {
@@ -324,24 +324,24 @@ class TestImport:
 
         args = Namespace(zipfile=str(zip_path), force=True)
 
-        from hermes_cli.backup import run_import
+        from dobbie_cli.backup import run_import
         run_import(args)
 
         # Live runtime files are untouched; the backup's foreign ones never land.
-        assert (hermes_home / "gateway.pid").read_text() == "4242"
-        assert (hermes_home / "processes.json").read_text() == '{"live": true}'
+        assert (dobbie_home / "gateway.pid").read_text() == "4242"
+        assert (dobbie_home / "processes.json").read_text() == '{"live": true}'
         # cron.pid / gateway.lock had no live copy and were not seeded.
-        assert not (hermes_home / "cron.pid").exists()
-        assert not (hermes_home / "gateway.lock").exists()
+        assert not (dobbie_home / "cron.pid").exists()
+        assert not (dobbie_home / "gateway.lock").exists()
 
 
 
     @pytest.mark.skipif(os.name != "posix", reason="POSIX file permissions only")
     def test_restores_secret_files_with_0600_perms(self, tmp_path, monkeypatch):
         """Secret files must end up at 0600 after restore (zipfile drops mode bits)."""
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        dobbie_home = tmp_path / ".dobbie"
+        dobbie_home.mkdir()
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
         zip_path = tmp_path / "backup.zip"
@@ -355,11 +355,11 @@ class TestImport:
 
         args = Namespace(zipfile=str(zip_path), force=True)
 
-        from hermes_cli.backup import run_import
+        from dobbie_cli.backup import run_import
         run_import(args)
 
         for rel in (".env", "auth.json", "state.db", "profiles/coder/.env"):
-            mode = (hermes_home / rel).stat().st_mode & 0o777
+            mode = (dobbie_home / rel).stat().st_mode & 0o777
             assert mode == 0o600, f"{rel} restored with mode {oct(mode)}, expected 0o600"
 
 
@@ -371,24 +371,24 @@ class TestRoundTrip:
     def test_backup_then_import(self, tmp_path, monkeypatch):
         """Full round-trip: backup -> import to a new location -> verify."""
         # Source
-        src_home = tmp_path / "source" / ".hermes"
+        src_home = tmp_path / "source" / ".dobbie"
         src_home.mkdir(parents=True)
-        _make_hermes_tree(src_home)
+        _make_dobbie_tree(src_home)
 
-        monkeypatch.setenv("HERMES_HOME", str(src_home))
+        monkeypatch.setenv("DOBBIE_HOME", str(src_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path / "source")
 
         # Backup
         out_zip = tmp_path / "roundtrip.zip"
-        from hermes_cli.backup import run_backup, run_import
+        from dobbie_cli.backup import run_backup, run_import
 
         run_backup(Namespace(output=str(out_zip)))
         assert out_zip.exists()
 
         # Import into a different location
-        dst_home = tmp_path / "dest" / ".hermes"
+        dst_home = tmp_path / "dest" / ".dobbie"
         dst_home.mkdir(parents=True)
-        monkeypatch.setenv("HERMES_HOME", str(dst_home))
+        monkeypatch.setenv("DOBBIE_HOME", str(dst_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path / "dest")
 
         run_import(Namespace(zipfile=str(out_zip), force=True))
@@ -401,8 +401,8 @@ class TestRoundTrip:
         assert (dst_home / "sessions" / "abc123.json").exists()
         assert (dst_home / "logs" / "agent.log").exists()
 
-        # hermes-agent should NOT be present
-        assert not (dst_home / "hermes-agent").exists()
+        # dobbie-agent should NOT be present
+        assert not (dst_home / "dobbie-agent").exists()
         # __pycache__ should NOT be present
         assert not (dst_home / "plugins" / "__pycache__").exists()
         # PID files should NOT be present
@@ -415,16 +415,16 @@ class TestRoundTrip:
 
 class TestFormatSize:
     def test_bytes(self):
-        from hermes_cli.backup import _format_size
+        from dobbie_cli.backup import _format_size
         assert _format_size(512) == "512 B"
 
     def test_kilobytes(self):
-        from hermes_cli.backup import _format_size
+        from dobbie_cli.backup import _format_size
         assert "KB" in _format_size(2048)
 
 
     def test_terabytes(self):
-        from hermes_cli.backup import _format_size
+        from dobbie_cli.backup import _format_size
         assert "TB" in _format_size(2 * 1024 ** 4)
 
 
@@ -432,7 +432,7 @@ class TestValidation:
     def test_validate_with_config(self):
         """Zip with config.yaml passes validation."""
         import io
-        from hermes_cli.backup import _validate_backup_zip
+        from dobbie_cli.backup import _validate_backup_zip
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as zf:
@@ -447,13 +447,13 @@ class TestValidation:
     def test_detect_prefix_only_dirs(self):
         """Prefix detection returns empty for zip with only directory entries."""
         import io
-        from hermes_cli.backup import _detect_prefix
+        from dobbie_cli.backup import _detect_prefix
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as zf:
             # Only directory entries (trailing slash)
-            zf.writestr(".hermes/", "")
-            zf.writestr(".hermes/skills/", "")
+            zf.writestr(".dobbie/", "")
+            zf.writestr(".dobbie/skills/", "")
         buf.seek(0)
         with zipfile.ZipFile(buf, "r") as zf:
             assert _detect_prefix(zf) == ""
@@ -466,20 +466,20 @@ class TestValidation:
 class TestBackupEdgeCases:
 
 
-    def test_empty_hermes_home(self, tmp_path, monkeypatch):
-        """Backup handles empty hermes home (no files to back up)."""
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
+    def test_empty_dobbie_home(self, tmp_path, monkeypatch):
+        """Backup handles empty dobbie home (no files to back up)."""
+        dobbie_home = tmp_path / ".dobbie"
+        dobbie_home.mkdir()
         # Only excluded dirs, no actual files
-        (hermes_home / "__pycache__").mkdir()
-        (hermes_home / "__pycache__" / "foo.pyc").write_bytes(b"\x00")
+        (dobbie_home / "__pycache__").mkdir()
+        (dobbie_home / "__pycache__" / "foo.pyc").write_bytes(b"\x00")
 
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
         args = Namespace(output=str(tmp_path / "out.zip"))
 
-        from hermes_cli.backup import run_backup
+        from dobbie_cli.backup import run_backup
         run_backup(args)
 
         # No zip should be created
@@ -488,22 +488,22 @@ class TestBackupEdgeCases:
 
     def test_pre1980_timestamp_skipped(self, tmp_path, monkeypatch):
         """Backup skips files with pre-1980 timestamps (ZIP limitation)."""
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        (hermes_home / "config.yaml").write_text("model: test\n")
+        dobbie_home = tmp_path / ".dobbie"
+        dobbie_home.mkdir()
+        (dobbie_home / "config.yaml").write_text("model: test\n")
 
         # Create a file with epoch timestamp (1970-01-01)
-        old_file = hermes_home / "ancient.txt"
+        old_file = dobbie_home / "ancient.txt"
         old_file.write_text("old data")
         os.utime(old_file, (0, 0))
 
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
         out_zip = tmp_path / "out.zip"
         args = Namespace(output=str(out_zip))
 
-        from hermes_cli.backup import run_backup
+        from dobbie_cli.backup import run_backup
         run_backup(args)
 
         # Zip should still be created with the valid files
@@ -525,10 +525,10 @@ class TestImportEdgeCases:
 
     def test_eof_during_confirmation(self, tmp_path, monkeypatch):
         """Import handles EOFError during confirmation prompt."""
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        (hermes_home / "config.yaml").write_text("existing\n")
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        dobbie_home = tmp_path / ".dobbie"
+        dobbie_home.mkdir()
+        (dobbie_home / "config.yaml").write_text("existing\n")
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
         zip_path = tmp_path / "backup.zip"
@@ -536,7 +536,7 @@ class TestImportEdgeCases:
 
         args = Namespace(zipfile=str(zip_path), force=False)
 
-        from hermes_cli.backup import run_import
+        from dobbie_cli.backup import run_import
         with patch("builtins.input", side_effect=EOFError):
             with pytest.raises(SystemExit):
                 run_import(args)
@@ -545,9 +545,9 @@ class TestImportEdgeCases:
 
     def test_progress_with_many_files(self, tmp_path, monkeypatch):
         """Import shows progress with 500+ files."""
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        dobbie_home = tmp_path / ".dobbie"
+        dobbie_home.mkdir()
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
         zip_path = tmp_path / "big.zip"
@@ -559,11 +559,11 @@ class TestImportEdgeCases:
 
         args = Namespace(zipfile=str(zip_path), force=True)
 
-        from hermes_cli.backup import run_import
+        from dobbie_cli.backup import run_import
         run_import(args)
 
-        assert (hermes_home / "config.yaml").exists()
-        assert (hermes_home / "sessions" / "s0599.json").exists()
+        assert (dobbie_home / "config.yaml").exists()
+        assert (dobbie_home / "sessions" / "s0599.json").exists()
 
 
 # ---------------------------------------------------------------------------
@@ -579,9 +579,9 @@ class TestProfileRestoration:
 
     def test_import_skips_profile_dirs_without_config(self, tmp_path, monkeypatch):
         """Import doesn't create wrappers for profile dirs without config."""
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        dobbie_home = tmp_path / ".dobbie"
+        dobbie_home.mkdir()
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
         wrapper_dir = tmp_path / ".local" / "bin"
@@ -596,7 +596,7 @@ class TestProfileRestoration:
 
         args = Namespace(zipfile=str(zip_path), force=True)
 
-        from hermes_cli.backup import run_import
+        from dobbie_cli.backup import run_import
         run_import(args)
 
         # Only valid profile should get a wrapper
@@ -610,7 +610,7 @@ class TestProfileRestoration:
 
 class TestSafeCopyDb:
     def test_copies_valid_database(self, tmp_path):
-        from hermes_cli.backup import _safe_copy_db
+        from dobbie_cli.backup import _safe_copy_db
         src = tmp_path / "test.db"
         dst = tmp_path / "copy.db"
 
@@ -630,7 +630,7 @@ class TestSafeCopyDb:
 
 
     def test_is_zeroed_sqlite_file_detects_nul_header(self, tmp_path):
-        from hermes_cli.backup import is_zeroed_sqlite_file
+        from dobbie_cli.backup import is_zeroed_sqlite_file
         p = tmp_path / "state.db"
         p.write_bytes(bytes(4096))  # all NULs
         assert is_zeroed_sqlite_file(p) is True
@@ -642,9 +642,9 @@ class TestSafeCopyDb:
 
 class TestQuickSnapshot:
     @pytest.fixture
-    def hermes_home(self, tmp_path):
-        """Create a fake HERMES_HOME with critical state files."""
-        home = tmp_path / ".hermes"
+    def dobbie_home(self, tmp_path):
+        """Create a fake DOBBIE_HOME with critical state files."""
+        home = tmp_path / ".dobbie"
         home.mkdir()
         (home / "config.yaml").write_text("model:\n  provider: openrouter\n")
         (home / ".env").write_text("OPENROUTER_API_KEY=test-key-123\n")
@@ -666,10 +666,10 @@ class TestQuickSnapshot:
 
 
 
-    def test_state_db_safely_copied(self, hermes_home):
-        from hermes_cli.backup import create_quick_snapshot
-        snap_id = create_quick_snapshot(hermes_home=hermes_home)
-        db_copy = hermes_home / "state-snapshots" / snap_id / "state.db"
+    def test_state_db_safely_copied(self, dobbie_home):
+        from dobbie_cli.backup import create_quick_snapshot
+        snap_id = create_quick_snapshot(dobbie_home=dobbie_home)
+        db_copy = dobbie_home / "state-snapshots" / snap_id / "state.db"
         assert db_copy.exists()
         conn = sqlite3.connect(str(db_copy))
         rows = conn.execute("SELECT * FROM sessions").fetchall()
@@ -677,21 +677,21 @@ class TestQuickSnapshot:
         assert len(rows) == 1
         assert rows[0] == ("s1", "hello world")
 
-    def test_failed_state_db_copy_is_loud(self, hermes_home, monkeypatch, capsys):
+    def test_failed_state_db_copy_is_loud(self, dobbie_home, monkeypatch, capsys):
         """#68474: unreadable state.db must not look like a silent success."""
-        from hermes_cli import backup as backup_mod
+        from dobbie_cli import backup as backup_mod
 
         def boom(src, dst):
             return False
 
         monkeypatch.setattr(backup_mod, "_safe_copy_db", boom)
-        snap_id = backup_mod.create_quick_snapshot(hermes_home=hermes_home)
+        snap_id = backup_mod.create_quick_snapshot(dobbie_home=dobbie_home)
         err = capsys.readouterr().out
         assert "SQLite safe copy FAILED" in err or "CRITICAL" in err
         assert "state.db" in err
         # Other small files may still snapshot
         if snap_id:
-            manifest = (hermes_home / "state-snapshots" / snap_id / "manifest.json")
+            manifest = (dobbie_home / "state-snapshots" / snap_id / "manifest.json")
             assert manifest.exists()
             data = json.loads(manifest.read_text(encoding="utf-8"))
             assert "state.db" not in data.get("files", {})
@@ -710,34 +710,34 @@ class TestQuickSnapshot:
 
 
 
-    def test_snapshot_includes_pairing_directories(self, hermes_home):
+    def test_snapshot_includes_pairing_directories(self, dobbie_home):
         """Pairing JSONs live outside state.db — snapshot must capture them
         recursively (generic + per-platform) so approved-user lists survive
         disasters like #15733."""
-        from hermes_cli.backup import create_quick_snapshot
+        from dobbie_cli.backup import create_quick_snapshot
 
         # Generic pairing store (new location)
-        (hermes_home / "platforms" / "pairing").mkdir(parents=True)
-        (hermes_home / "platforms" / "pairing" / "telegram-approved.json").write_text(
+        (dobbie_home / "platforms" / "pairing").mkdir(parents=True)
+        (dobbie_home / "platforms" / "pairing" / "telegram-approved.json").write_text(
             '{"12345": {"user_name": "alice"}}'
         )
-        (hermes_home / "platforms" / "pairing" / "discord-approved.json").write_text(
+        (dobbie_home / "platforms" / "pairing" / "discord-approved.json").write_text(
             '{"67890": {"user_name": "bob"}}'
         )
         # Legacy pairing store (old location)
-        (hermes_home / "pairing").mkdir()
-        (hermes_home / "pairing" / "matrix-approved.json").write_text(
+        (dobbie_home / "pairing").mkdir()
+        (dobbie_home / "pairing" / "matrix-approved.json").write_text(
             '{"@charlie:server": {"user_name": "charlie"}}'
         )
         # Feishu's separate JSON
-        (hermes_home / "feishu_comment_pairing.json").write_text(
+        (dobbie_home / "feishu_comment_pairing.json").write_text(
             '{"doc_abc": {"allow_from": ["user_xyz"]}}'
         )
 
-        snap_id = create_quick_snapshot(hermes_home=hermes_home)
+        snap_id = create_quick_snapshot(dobbie_home=dobbie_home)
         assert snap_id is not None
 
-        snap_dir = hermes_home / "state-snapshots" / snap_id
+        snap_dir = dobbie_home / "state-snapshots" / snap_id
         assert (snap_dir / "platforms" / "pairing" / "telegram-approved.json").exists()
         assert (snap_dir / "platforms" / "pairing" / "discord-approved.json").exists()
         assert (snap_dir / "pairing" / "matrix-approved.json").exists()
@@ -754,7 +754,7 @@ class TestQuickSnapshot:
 
 
 # ---------------------------------------------------------------------------
-# Pre-update backup (hermes update safety net)
+# Pre-update backup (dobbie update safety net)
 # ---------------------------------------------------------------------------
 
     # -- security: path traversal regression coverage -----------------------
@@ -766,7 +766,7 @@ class TestQuickSnapshot:
 
 
 
-    def test_oversized_db_suppresses_pruning(self, hermes_home, capsys):
+    def test_oversized_db_suppresses_pruning(self, dobbie_home, capsys):
         """#68805: an oversized state.db skipped for size must suppress
         pruning so the older complete snapshot (containing the only
         recoverable database) is preserved.
@@ -778,12 +778,12 @@ class TestQuickSnapshot:
         pruned — losing the only recovery copy.
         """
         import json
-        from hermes_cli.backup import create_quick_snapshot, list_quick_snapshots
+        from dobbie_cli.backup import create_quick_snapshot, list_quick_snapshots
 
         # First snapshot: complete (state.db is small, under any cap)
-        first_id = create_quick_snapshot(label="complete", hermes_home=hermes_home)
+        first_id = create_quick_snapshot(label="complete", dobbie_home=dobbie_home)
         assert first_id is not None
-        first_dir = hermes_home / "state-snapshots" / first_id
+        first_dir = dobbie_home / "state-snapshots" / first_id
         assert (first_dir / "state.db").exists()
 
         _advance_backup_clock()
@@ -791,10 +791,10 @@ class TestQuickSnapshot:
         # Second snapshot: state.db exceeds the 1024-byte cap → skipped for
         # size, but small config files (32-54 bytes) still land in the manifest.
         second_id = create_quick_snapshot(
-            label="oversized", hermes_home=hermes_home, max_file_size=1024, keep=1
+            label="oversized", dobbie_home=dobbie_home, max_file_size=1024, keep=1
         )
         assert second_id is not None
-        second_dir = hermes_home / "state-snapshots" / second_id
+        second_dir = dobbie_home / "state-snapshots" / second_id
         assert not (second_dir / "state.db").exists()
 
         # Manifest must record the oversized skip
@@ -804,7 +804,7 @@ class TestQuickSnapshot:
 
         # CRITICAL: the first (complete) snapshot must survive pruning
         # because the second snapshot is incomplete (oversized state.db).
-        all_snaps = list_quick_snapshots(limit=100, hermes_home=hermes_home)
+        all_snaps = list_quick_snapshots(limit=100, dobbie_home=dobbie_home)
         snap_ids = {s["id"] for s in all_snaps}
         assert first_id in snap_ids, (
             f"Complete snapshot {first_id} was pruned by an incomplete "
@@ -825,8 +825,8 @@ class TestQuickSnapshotProjectsKanban:
     """
 
     @pytest.fixture
-    def hermes_home(self, tmp_path):
-        home = tmp_path / ".hermes"
+    def dobbie_home(self, tmp_path):
+        home = tmp_path / ".dobbie"
         home.mkdir()
         # Minimal critical file so the snapshot is non-empty.
         (home / "config.yaml").write_text("model:\n  provider: openrouter\n")
@@ -844,14 +844,14 @@ class TestQuickSnapshotProjectsKanban:
 
 
 
-    def test_non_default_kanban_board_snapshotted(self, hermes_home):
+    def test_non_default_kanban_board_snapshotted(self, dobbie_home):
         """#52889 completeness: non-default boards live at
         <root>/kanban/boards/<slug>/kanban.db, not <root>/kanban.db. The
         ``kanban/boards`` dir entry must capture them too, or multi-board
         users still lose every board except ``default`` on upgrade."""
-        from hermes_cli.backup import create_quick_snapshot, restore_quick_snapshot
+        from dobbie_cli.backup import create_quick_snapshot, restore_quick_snapshot
 
-        board_dir = hermes_home / "kanban" / "boards" / "work"
+        board_dir = dobbie_home / "kanban" / "boards" / "work"
         board_dir.mkdir(parents=True)
         conn = sqlite3.connect(str(board_dir / "kanban.db"))
         conn.execute("CREATE TABLE tasks (id TEXT PRIMARY KEY, data TEXT)")
@@ -859,9 +859,9 @@ class TestQuickSnapshotProjectsKanban:
         conn.commit()
         conn.close()
 
-        snap_id = create_quick_snapshot(hermes_home=hermes_home)
+        snap_id = create_quick_snapshot(dobbie_home=dobbie_home)
         copy = (
-            hermes_home / "state-snapshots" / snap_id
+            dobbie_home / "state-snapshots" / snap_id
             / "kanban" / "boards" / "work" / "kanban.db"
         )
         assert copy.exists(), "non-default board kanban.db was not snapshotted"
@@ -872,7 +872,7 @@ class TestQuickSnapshotProjectsKanban:
         conn.commit()
         conn.close()
 
-        assert restore_quick_snapshot(snap_id, hermes_home=hermes_home) is True
+        assert restore_quick_snapshot(snap_id, dobbie_home=dobbie_home) is True
         conn = sqlite3.connect(str(board_dir / "kanban.db"))
         rows = conn.execute("SELECT * FROM tasks").fetchall()
         conn.close()
@@ -880,14 +880,14 @@ class TestQuickSnapshotProjectsKanban:
 
 
 
-    def test_board_db_copied_wal_safely(self, hermes_home, monkeypatch):
+    def test_board_db_copied_wal_safely(self, dobbie_home, monkeypatch):
         """#52889 W2: a non-default board's .db (dir-branch) must go through the
         WAL-safe _safe_copy_db, not a raw shutil.copy2, so an open WAL doesn't
         produce an inconsistent copy."""
-        import hermes_cli.backup as bk
-        from hermes_cli.backup import create_quick_snapshot
+        import dobbie_cli.backup as bk
+        from dobbie_cli.backup import create_quick_snapshot
 
-        board = hermes_home / "kanban" / "boards" / "work"
+        board = dobbie_home / "kanban" / "boards" / "work"
         board.mkdir(parents=True)
         conn = sqlite3.connect(str(board / "kanban.db"))
         conn.execute("PRAGMA journal_mode=WAL")
@@ -904,32 +904,32 @@ class TestQuickSnapshotProjectsKanban:
             return real(src, dst)
 
         monkeypatch.setattr(bk, "_safe_copy_db", _spy)
-        snap_id = create_quick_snapshot(hermes_home=hermes_home)
+        snap_id = create_quick_snapshot(dobbie_home=dobbie_home)
         # The board db was copied via _safe_copy_db (not raw copy).
         assert any(s.endswith("boards/work/kanban.db") for s in called["db"]), called["db"]
-        copy = hermes_home / "state-snapshots" / snap_id / "kanban" / "boards" / "work" / "kanban.db"
+        copy = dobbie_home / "state-snapshots" / snap_id / "kanban" / "boards" / "work" / "kanban.db"
         rows = sqlite3.connect(str(copy)).execute("SELECT * FROM tasks").fetchall()
         assert rows == [("w1", "ship")]
 
 
 class TestPreUpdateBackup:
-    """Tests for create_pre_update_backup — the auto-backup ``hermes update``
+    """Tests for create_pre_update_backup — the auto-backup ``dobbie update``
     runs before touching anything."""
 
 
     @pytest.fixture
-    def hermes_home(self, tmp_path):
-        root = tmp_path / ".hermes"
+    def dobbie_home(self, tmp_path):
+        root = tmp_path / ".dobbie"
         root.mkdir()
-        _make_hermes_tree(root)
+        _make_dobbie_tree(root)
         return root
 
 
-    def test_backup_contents_match_full_backup(self, hermes_home):
+    def test_backup_contents_match_full_backup(self, dobbie_home):
         """Pre-update backup should include the same user data that
-        ``hermes backup`` would, and should exclude the same directories."""
-        from hermes_cli.backup import create_pre_update_backup
-        out = create_pre_update_backup(hermes_home=hermes_home)
+        ``dobbie backup`` would, and should exclude the same directories."""
+        from dobbie_cli.backup import create_pre_update_backup
+        out = create_pre_update_backup(dobbie_home=dobbie_home)
         assert out is not None
         with zipfile.ZipFile(out) as zf:
             names = set(zf.namelist())
@@ -939,27 +939,27 @@ class TestPreUpdateBackup:
         assert "sessions/abc123.json" in names
         assert "skills/my-skill/SKILL.md" in names
         assert "profiles/coder/config.yaml" in names
-        # hermes-agent repo excluded
-        assert not any(n.startswith("hermes-agent/") for n in names)
+        # dobbie-agent repo excluded
+        assert not any(n.startswith("dobbie-agent/") for n in names)
         # __pycache__ excluded
         assert not any("__pycache__" in n for n in names)
         # pid files excluded
         assert "gateway.pid" not in names
 
 
-    def test_rotation_keeps_only_n(self, hermes_home):
+    def test_rotation_keeps_only_n(self, dobbie_home):
         """After more than ``keep`` backups are created, older ones are
         pruned automatically."""
-        from hermes_cli.backup import create_pre_update_backup
+        from dobbie_cli.backup import create_pre_update_backup
 
         created = []
         for _ in range(5):
-            out = create_pre_update_backup(hermes_home=hermes_home, keep=3)
+            out = create_pre_update_backup(dobbie_home=dobbie_home, keep=3)
             created.append(out)
             _advance_backup_clock()
 
         remaining = sorted(
-            p.name for p in (hermes_home / "backups").iterdir()
+            p.name for p in (dobbie_home / "backups").iterdir()
             if p.name.startswith("pre-update-")
         )
         assert len(remaining) == 3
@@ -974,15 +974,15 @@ class TestPreUpdateBackup:
 
 
 
-    def test_skips_symlinked_files(self, hermes_home, tmp_path):
-        """Pre-update backups must not dereference symlinks outside HERMES_HOME."""
-        from hermes_cli.backup import create_pre_update_backup
+    def test_skips_symlinked_files(self, dobbie_home, tmp_path):
+        """Pre-update backups must not dereference symlinks outside DOBBIE_HOME."""
+        from dobbie_cli.backup import create_pre_update_backup
 
         outside = tmp_path / "outside-secret.txt"
         outside.write_text("outside secret\n")
-        _symlink_file_or_skip(hermes_home / "skills" / "outside-link.txt", outside)
+        _symlink_file_or_skip(dobbie_home / "skills" / "outside-link.txt", outside)
 
-        out = create_pre_update_backup(hermes_home=hermes_home)
+        out = create_pre_update_backup(dobbie_home=dobbie_home)
         assert out is not None
         with zipfile.ZipFile(out) as zf:
             names = zf.namelist()
@@ -996,88 +996,88 @@ class TestRunPreUpdateBackup:
     user-facing output."""
 
     @pytest.fixture
-    def hermes_home(self, tmp_path, monkeypatch):
-        root = tmp_path / ".hermes"
+    def dobbie_home(self, tmp_path, monkeypatch):
+        root = tmp_path / ".dobbie"
         root.mkdir()
-        _make_hermes_tree(root)
-        # Point HERMES_HOME at the temp dir so config + backup paths resolve here
-        monkeypatch.setenv("HERMES_HOME", str(root))
+        _make_dobbie_tree(root)
+        # Point DOBBIE_HOME at the temp dir so config + backup paths resolve here
+        monkeypatch.setenv("DOBBIE_HOME", str(root))
         # Make Path.home() point at tmp_path for anything that uses it
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
-        # Config reads resolve HERMES_HOME dynamically and their caches are
+        # Config reads resolve DOBBIE_HOME dynamically and their caches are
         # keyed by config path. Do not remove shared modules from sys.modules:
         # other test modules may retain imports from the existing module object.
         return root
 
     @staticmethod
-    def _set_mode(hermes_home, value):
+    def _set_mode(dobbie_home, value):
         import yaml
-        (hermes_home / "config.yaml").write_text(yaml.safe_dump({
+        (dobbie_home / "config.yaml").write_text(yaml.safe_dump({
             "_config_version": 22,
             "updates": {"pre_update_backup": value},
         }))
 
     @staticmethod
-    def _zips(hermes_home):
-        d = hermes_home / "backups"
+    def _zips(dobbie_home):
+        d = dobbie_home / "backups"
         return list(d.glob("pre-update-*.zip")) if d.exists() else []
 
     @staticmethod
-    def _snaps(hermes_home):
-        d = hermes_home / "state-snapshots"
+    def _snaps(dobbie_home):
+        d = dobbie_home / "state-snapshots"
         return [p for p in d.iterdir() if p.is_dir()] if d.exists() else []
 
 
 
 
-    def test_config_off_disables_everything_silently(self, hermes_home, capsys):
+    def test_config_off_disables_everything_silently(self, dobbie_home, capsys):
         """pre_update_backup: off — an explicit opt-out disables the quick
         snapshot too (it previously ran unconditionally), with no output."""
-        self._set_mode(hermes_home, "off")
-        from hermes_cli.main import _run_pre_update_backup
+        self._set_mode(dobbie_home, "off")
+        from dobbie_cli.main import _run_pre_update_backup
         snap_id = _run_pre_update_backup(Namespace(no_backup=False, backup=False))
         out = capsys.readouterr().out
         assert snap_id is None
         assert out == ""
-        assert not self._snaps(hermes_home)
-        assert not self._zips(hermes_home)
+        assert not self._snaps(dobbie_home)
+        assert not self._zips(dobbie_home)
 
 
 
-    def test_config_full_mode(self, hermes_home, capsys):
-        self._set_mode(hermes_home, "full")
-        from hermes_cli.main import _run_pre_update_backup
+    def test_config_full_mode(self, dobbie_home, capsys):
+        self._set_mode(dobbie_home, "full")
+        from dobbie_cli.main import _run_pre_update_backup
         snap_id = _run_pre_update_backup(Namespace(no_backup=False, backup=False))
         out = capsys.readouterr().out
         assert snap_id is not None
         assert "Pre-update snapshot" in out
         assert "Creating pre-update backup" in out
-        assert len(self._zips(hermes_home)) == 1
+        assert len(self._zips(dobbie_home)) == 1
 
 
 
 
 # ---------------------------------------------------------------------------
-# Pre-migration backup (hermes claw migrate safety net)
+# Pre-migration backup (dobbie claw migrate safety net)
 # ---------------------------------------------------------------------------
 
 class TestPreMigrationBackup:
     """Tests for create_pre_migration_backup — the auto-backup
-    ``hermes claw migrate`` runs before mutating ~/.hermes/."""
+    ``dobbie claw migrate`` runs before mutating ~/.dobbie/."""
 
     @pytest.fixture
-    def hermes_home(self, tmp_path):
-        root = tmp_path / ".hermes"
+    def dobbie_home(self, tmp_path):
+        root = tmp_path / ".dobbie"
         root.mkdir()
-        _make_hermes_tree(root)
+        _make_dobbie_tree(root)
         return root
 
 
-    def test_restorable_with_hermes_import(self, hermes_home, tmp_path):
-        """The zip produced by pre-migration backup must be a valid Hermes
-        backup — `hermes import` should accept it."""
-        from hermes_cli.backup import create_pre_migration_backup, _validate_backup_zip
-        out = create_pre_migration_backup(hermes_home=hermes_home)
+    def test_restorable_with_dobbie_import(self, dobbie_home, tmp_path):
+        """The zip produced by pre-migration backup must be a valid dobbie
+        backup — `dobbie import` should accept it."""
+        from dobbie_cli.backup import create_pre_migration_backup, _validate_backup_zip
+        out = create_pre_migration_backup(dobbie_home=dobbie_home)
         assert out is not None
         with zipfile.ZipFile(out) as zf:
             valid, _reason = _validate_backup_zip(zf)
@@ -1086,15 +1086,15 @@ class TestPreMigrationBackup:
 
 
 
-    def test_does_not_touch_pre_update_backups(self, hermes_home):
+    def test_does_not_touch_pre_update_backups(self, dobbie_home):
         """Pre-migration rotation must only prune pre-migration-*.zip files,
         leaving pre-update-*.zip backups untouched."""
-        from hermes_cli.backup import create_pre_update_backup, create_pre_migration_backup
-        update_backup = create_pre_update_backup(hermes_home=hermes_home, keep=5)
+        from dobbie_cli.backup import create_pre_update_backup, create_pre_migration_backup
+        update_backup = create_pre_update_backup(dobbie_home=dobbie_home, keep=5)
         assert update_backup is not None and update_backup.exists()
         # Spin up a lot of migration backups with keep=1
         for _ in range(3):
-            out = create_pre_migration_backup(hermes_home=hermes_home, keep=1)
+            out = create_pre_migration_backup(dobbie_home=dobbie_home, keep=1)
             assert out is not None
             _advance_backup_clock()
         # Update backup must still be there
@@ -1106,7 +1106,7 @@ class TestPreMigrationBackup:
 # ---------------------------------------------------------------------------
 
 class TestRestoreCronJobsIfEmptied:
-    """`hermes update` config migration can leave cron/jobs.json valid-but-empty,
+    """`dobbie update` config migration can leave cron/jobs.json valid-but-empty,
     silently dropping every scheduled job. `restore_cron_jobs_if_emptied` is the
     post-migration safety net that restores from the pre-update snapshot."""
 
@@ -1115,23 +1115,23 @@ class TestRestoreCronJobsIfEmptied:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"jobs": jobs}))
 
-    def _make_snapshot(self, hermes_home: Path, label="pre-update"):
-        from hermes_cli.backup import create_quick_snapshot
-        return create_quick_snapshot(label=label, hermes_home=hermes_home, keep=5)
+    def _make_snapshot(self, dobbie_home: Path, label="pre-update"):
+        from dobbie_cli.backup import create_quick_snapshot
+        return create_quick_snapshot(label=label, dobbie_home=dobbie_home, keep=5)
 
     def test_restores_when_emptied_after_migration(self, tmp_path):
-        from hermes_cli.backup import restore_cron_jobs_if_emptied
-        hermes_home = tmp_path / ".hermes"
-        jobs_path = hermes_home / "cron" / "jobs.json"
+        from dobbie_cli.backup import restore_cron_jobs_if_emptied
+        dobbie_home = tmp_path / ".dobbie"
+        jobs_path = dobbie_home / "cron" / "jobs.json"
         # Pre-update: 3 real jobs.
         self._seed_jobs(jobs_path, [{"id": "a"}, {"id": "b"}, {"id": "c"}])
-        snap_id = self._make_snapshot(hermes_home)
+        snap_id = self._make_snapshot(dobbie_home)
         assert snap_id
 
         # Migration silently empties the file (valid JSON, zero jobs).
         jobs_path.write_text(json.dumps({"jobs": []}))
 
-        result = restore_cron_jobs_if_emptied(snap_id, hermes_home=hermes_home)
+        result = restore_cron_jobs_if_emptied(snap_id, dobbie_home=dobbie_home)
         assert result is not None
         assert result["restored"] is True
         assert result["job_count"] == 3
@@ -1145,21 +1145,21 @@ class TestRestoreCronJobsIfEmptied:
     def test_restores_when_partial_job_loss(self, tmp_path):
         """Desktop scheduler overwrites jobs.json with its own small set,
         losing tool-created crons while keeping desktop-tracked ones."""
-        from hermes_cli.backup import restore_cron_jobs_if_emptied
-        hermes_home = tmp_path / ".hermes"
-        jobs_path = hermes_home / "cron" / "jobs.json"
+        from dobbie_cli.backup import restore_cron_jobs_if_emptied
+        dobbie_home = tmp_path / ".dobbie"
+        jobs_path = dobbie_home / "cron" / "jobs.json"
         # Pre-update: 19 jobs (18 tool-created + 1 desktop watchdog).
         self._seed_jobs(
             jobs_path,
             [{"id": f"job-{i}"} for i in range(19)],
         )
-        snap_id = self._make_snapshot(hermes_home)
+        snap_id = self._make_snapshot(dobbie_home)
         assert snap_id
 
         # Desktop scheduler overwrites with only its own 1 job.
         jobs_path.write_text(json.dumps({"jobs": [{"id": "desktop-watchdog"}]}))
 
-        result = restore_cron_jobs_if_emptied(snap_id, hermes_home=hermes_home)
+        result = restore_cron_jobs_if_emptied(snap_id, dobbie_home=dobbie_home)
         assert result is not None
         assert result["restored"] is True
         assert result["job_count"] == 19
@@ -1176,30 +1176,30 @@ class TestRestoreCronJobsIfEmptied:
 # ---------------------------------------------------------------------------
 # Memory-provider external paths (~/.honcho, ~/.hindsight, ...) — captured via
 # MemoryProvider.backup_paths() and restored to their original home-relative
-# location, NOT under HERMES_HOME. (backup/import cycle data-loss fix)
+# location, NOT under DOBBIE_HOME. (backup/import cycle data-loss fix)
 # ---------------------------------------------------------------------------
 
 class TestMemoryProviderExternalPaths:
-    def _make_min_tree(self, hermes_home: Path) -> None:
-        hermes_home.mkdir(parents=True, exist_ok=True)
-        (hermes_home / "config.yaml").write_text("model:\n  provider: openrouter\n")
-        (hermes_home / ".env").write_text("OPENROUTER_API_KEY=sk-test\n")
-        (hermes_home / "state.db").write_bytes(b"x")
+    def _make_min_tree(self, dobbie_home: Path) -> None:
+        dobbie_home.mkdir(parents=True, exist_ok=True)
+        (dobbie_home / "config.yaml").write_text("model:\n  provider: openrouter\n")
+        (dobbie_home / ".env").write_text("OPENROUTER_API_KEY=sk-test\n")
+        (dobbie_home / "state.db").write_bytes(b"x")
 
 
     def test_backup_skips_external_paths_outside_home(self, tmp_path, monkeypatch):
         """A declared path outside the home dir is not portable and must be
         skipped, never archived."""
-        hermes_home = tmp_path / ".hermes"
-        self._make_min_tree(hermes_home)
+        dobbie_home = tmp_path / ".dobbie"
+        self._make_min_tree(dobbie_home)
         outside = tmp_path.parent / "outside-home-secret"
         outside.mkdir(exist_ok=True)
         (outside / "leak.json").write_text('{"secret":1}')
 
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
-        import hermes_cli.backup as backup_mod
+        import dobbie_cli.backup as backup_mod
         monkeypatch.setattr(
             backup_mod, "_collect_memory_provider_external_paths", lambda: [outside]
         )
@@ -1215,12 +1215,12 @@ class TestMemoryProviderExternalPaths:
         outside.rmdir()
 
     def test_import_restores_external_to_home_relative_location(self, tmp_path, monkeypatch):
-        """_external/ members restore to ~/<relpath>, not under HERMES_HOME,
+        """_external/ members restore to ~/<relpath>, not under DOBBIE_HOME,
         and credential-shaped files get 0600."""
         dst_home = tmp_path / "dst"
         dst_home.mkdir()
-        hermes_home = dst_home / ".hermes"
-        hermes_home.mkdir()
+        dobbie_home = dst_home / ".dobbie"
+        dobbie_home.mkdir()
 
         zip_path = tmp_path / "backup.zip"
         with zipfile.ZipFile(zip_path, "w") as zf:
@@ -1229,10 +1229,10 @@ class TestMemoryProviderExternalPaths:
             zf.writestr("state.db", "")
             zf.writestr("_external/.honcho/config.json", '{"peer":"bob"}')
 
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        monkeypatch.setenv("DOBBIE_HOME", str(dobbie_home))
         monkeypatch.setattr(Path, "home", lambda: dst_home)
 
-        from hermes_cli.backup import run_import
+        from dobbie_cli.backup import run_import
         run_import(Namespace(zipfile=str(zip_path), force=True))
 
         restored = dst_home / ".honcho" / "config.json"
@@ -1240,8 +1240,8 @@ class TestMemoryProviderExternalPaths:
         assert restored.read_text() == '{"peer":"bob"}'
         # Credential-shaped file tightened.
         assert (restored.stat().st_mode & 0o777) == 0o600
-        # External state did NOT leak into HERMES_HOME.
-        assert not (hermes_home / "_external").exists()
+        # External state did NOT leak into DOBBIE_HOME.
+        assert not (dobbie_home / "_external").exists()
 
 
 

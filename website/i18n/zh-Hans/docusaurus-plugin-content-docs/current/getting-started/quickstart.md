@@ -50,7 +50,7 @@ description: "与 Hermes Agent 的第一次对话——从安装到开始聊天�
 
 ### 在 macOS 或 Windows 上使用 Hermes Desktop 安装器（推荐）
 
-如需同时安装命令行与桌面应用，请从我们的官网[下载 Hermes Desktop 安装器](https://hermes-agent.nousresearch.com/)并运行。
+如需同时安装命令行与桌面应用，请从我们的官网[下载 Hermes Desktop 安装器](https://dobbie-agent.nousresearch.com/)并运行。
 
 ### 不使用 Hermes Desktop：
 
@@ -58,10 +58,10 @@ description: "与 Hermes Agent 的第一次对话——从安装到开始聊天�
 
 ```bash
 # Linux / macOS / WSL2 / Android (Termux)
-curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash
+curl -fsSL https://dobbie-agent.nousresearch.com/install.sh | bash
 ```
 
-安装脚本会在 `~/.hermes/hermes-agent` 创建一个受管理的隔离环境（独立的 uv 托管解释器和 venv），这是唯一受支持的安装方式 —— 包括开发用途。请勿使用 `pip install hermes-agent`。
+安装脚本会在 `~/.hermes/dobbie-agent` 创建一个受管理的隔离环境（独立的 uv 托管解释器和 venv），这是唯一受支持的安装方式 —— 包括开发用途。请勿使用 `pip install dobbie-agent`。
 
 :::tip Android / Termux
 如果你在手机上安装，请参阅专门的 [Termux 指南](./termux.md)，其中包含经过测试的手动安装步骤、支持的扩展功能以及当前 Android 特有的限制。
@@ -257,8 +257,8 @@ hermes config set terminal.backend ssh       # 远程服务器
 
 ```bash
 # 在 Hermes 安装目录下运行（curl 安装器在 Linux/macOS 上将其放置于
-# ~/.hermes/hermes-agent，在 Windows 上为 %LOCALAPPDATA%\hermes\hermes-agent）：
-cd ~/.hermes/hermes-agent
+# ~/.hermes/dobbie-agent，在 Windows 上为 %LOCALAPPDATA%\hermes\dobbie-agent）：
+cd ~/.hermes/dobbie-agent
 uv pip install --python ./venv/bin/python -e ".[voice]"
 # 包含 faster-whisper，用于免费的本地语音转文字
 ```
@@ -294,7 +294,7 @@ ACP 支持已包含在标准 `[all]` 扩展中，因此 curl 安装器已默认�
 hermes acp
 ```
 
-（如果安装时未包含 `[all]`，请先运行 `cd ~/.hermes/hermes-agent && uv pip install -e ".[acp]"`。）
+（如果安装时未包含 `[all]`，请先运行 `cd ~/.hermes/dobbie-agent && uv pip install -e ".[acp]"`。）
 
 参阅 [ACP 编辑器集成](../user-guide/features/acp.md)。
 

@@ -6,12 +6,12 @@ from unittest.mock import patch, MagicMock, mock_open
 
 import pytest
 
-import hermes_cli.gateway as gateway
-import hermes_constants
+import dobbie_cli.gateway as gateway
+import dobbie_constants
 
 
 # =============================================================================
-# is_wsl() in hermes_constants
+# is_wsl() in dobbie_constants
 # =============================================================================
 
 class TestIsWsl:
@@ -19,7 +19,7 @@ class TestIsWsl:
 
     def setup_method(self):
         # Reset cached value between tests
-        hermes_constants._wsl_detected = None
+        dobbie_constants._wsl_detected = None
 
     def test_detects_wsl2(self):
         fake_content = (
@@ -27,12 +27,12 @@ class TestIsWsl:
             "(gcc (GCC) 11.2.0) #1 SMP Thu Jan 11 04:09:03 UTC 2024\n"
         )
         with patch("builtins.open", mock_open(read_data=fake_content)):
-            assert hermes_constants.is_wsl() is True
+            assert dobbie_constants.is_wsl() is True
 
 
     def test_no_proc_version(self):
         with patch("builtins.open", side_effect=FileNotFoundError):
-            assert hermes_constants.is_wsl() is False
+            assert dobbie_constants.is_wsl() is False
 
 
 # =============================================================================
@@ -85,7 +85,7 @@ class TestGatewayCommandWSLMessages:
     """Test that WSL users see appropriate guidance."""
 
     def test_install_wsl_no_systemd(self, monkeypatch, capsys):
-        """hermes gateway install on WSL without systemd shows guidance."""
+        """dobbie gateway install on WSL without systemd shows guidance."""
         monkeypatch.setattr(gateway, "is_linux", lambda: True)
         monkeypatch.setattr(gateway, "is_termux", lambda: False)
         monkeypatch.setattr(gateway, "is_wsl", lambda: True)
@@ -97,7 +97,7 @@ class TestGatewayCommandWSLMessages:
         # the WSL guidance branch, invoking gateway_windows.install() which
         # writes a Startup-folder .cmd into the real user's Startup folder
         # (NOT tmp_path) pointing at a now-vanished pytest fixture path.
-        # The user then sees a broken Hermes_Gateway.cmd flash a cmd.exe
+        # The user then sees a broken dobbie_Gateway.cmd flash a cmd.exe
         # window on every login. See fix/windows-gateway-reliability.
         monkeypatch.setattr(gateway, "is_windows", lambda: False)
 
@@ -112,12 +112,12 @@ class TestGatewayCommandWSLMessages:
         out = capsys.readouterr().out
         assert "WSL detected" in out
         assert "systemd is not running" in out
-        assert "hermes gateway run" in out
+        assert "dobbie gateway run" in out
         assert "tmux" in out
 
 
     def test_status_wsl_running_manual(self, monkeypatch, capsys):
-        """hermes gateway status on WSL with manual process shows WSL note."""
+        """dobbie gateway status on WSL with manual process shows WSL note."""
         monkeypatch.setattr(gateway, "supports_systemd_services", lambda: False)
         monkeypatch.setattr(gateway, "is_macos", lambda: False)
         monkeypatch.setattr(gateway, "is_termux", lambda: False)

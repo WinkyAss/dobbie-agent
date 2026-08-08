@@ -1,19 +1,19 @@
-"""Unit tests for hermes_cli.toolset_validation (see #38798).
+"""Unit tests for dobbie_cli.toolset_validation (see #38798).
 
 Pure logic — the validity predicate is injected, so these tests need neither the
-tool registry nor a running Hermes.
+tool registry nor a running dobbie.
 """
 
 import pytest
 
-from hermes_cli.toolset_validation import validate_platform_toolsets
+from dobbie_cli.toolset_validation import validate_platform_toolsets
 
-# A representative set of real toolset names. `hermes` is deliberately absent —
-# that is the corruption #38798 reported (`hermes-cli` rewritten to `hermes`).
+# A representative set of real toolset names. `dobbie` is deliberately absent —
+# that is the corruption #38798 reported (`dobbie-cli` rewritten to `dobbie`).
 _KNOWN = {
-    "hermes-cli",
-    "hermes-telegram",
-    "hermes-discord",
+    "dobbie-cli",
+    "dobbie-telegram",
+    "dobbie-discord",
     "terminal",
     "web",
 }
@@ -26,18 +26,18 @@ def _is_valid(name):
 
 
 def test_38798_corruption_warns_and_suggests_correct_name():
-    # The exact reported shape: cli holds 'hermes' instead of 'hermes-cli'.
-    warnings = validate_platform_toolsets({"cli": ["hermes"]}, _is_valid)
-    unknown = [w for w in warnings if "unknown toolset 'hermes'" in w]
+    # The exact reported shape: cli holds 'dobbie' instead of 'dobbie-cli'.
+    warnings = validate_platform_toolsets({"cli": ["dobbie"]}, _is_valid)
+    unknown = [w for w in warnings if "unknown toolset 'dobbie'" in w]
     assert len(unknown) == 1
     # Actionable: points at the valid name the entry should have been.
-    assert "did you mean 'hermes-cli'?" in unknown[0]
+    assert "did you mean 'dobbie-cli'?" in unknown[0]
     # And the zero-valid-toolsets safety net fires.
     assert any("zero valid toolsets" in w for w in warnings)
 
 
 def test_mixed_valid_and_invalid_flags_only_the_invalid():
-    cfg = {"cli": ["hermes-cli"], "discord": ["bogus"]}
+    cfg = {"cli": ["dobbie-cli"], "discord": ["bogus"]}
     warnings = validate_platform_toolsets(cfg, _is_valid)
     # One valid entry exists, so no zero-valid warning.
     assert not any("zero valid toolsets" in w for w in warnings)

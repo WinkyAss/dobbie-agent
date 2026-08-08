@@ -1,7 +1,7 @@
 """Tests for config.yaml structure validation (validate_config_structure)."""
 
 
-from hermes_cli.config import (
+from dobbie_cli.config import (
     DEFAULT_CONFIG,
     _EXTRA_KNOWN_ROOT_KEYS,
     _KNOWN_ROOT_KEYS,
@@ -94,7 +94,7 @@ class TestUnknownTopLevelKeys:
     """Arbitrary top-level keys must NOT warn — they are bridged to os.environ.
 
     Top-level scalars in config.yaml are forwarded into the environment
-    (gateway/run.py, hermes send) so users can feed skills and external apps
+    (gateway/run.py, dobbie send) so users can feed skills and external apps
     env-style keys like DISCORD_HOME_CHANNEL or MY_APP_TOKEN. A closed-world
     allowlist can never enumerate those, so no "Unknown top-level config key"
     warning may exist.

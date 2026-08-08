@@ -39,7 +39,7 @@ Options:
   --persistent          Keep the whole sandbox under .hermes-sandbox/.
   --delete              Delete the persistent sandbox (asks first).
   --root                Install as uid 0 with the root FHS layout: code in
-                        /usr/local/lib/hermes-agent, command in
+                        /usr/local/lib/dobbie-agent, command in
                         /usr/local/bin. Default is the user-level layout.
   --from DIR            One-time copy of DIR into the sandbox's $HOME.
                         Existing persistent sandboxes are never overwritten.
@@ -72,7 +72,7 @@ installer). Put sandbox options first and separate installer arguments with
 Install layout: `install.sh` picks its layout from `id -u` alone, so uid is what
 separates the two real-world Linux installs. By default the sandbox runs as an
 unprivileged `hermes` user, giving the layout most people have —
-$HERMES_HOME/hermes-agent plus a ~/.local/bin launcher. Pass --root for the FHS
+$HERMES_HOME/dobbie-agent plus a ~/.local/bin launcher. Pass --root for the FHS
 one. Both are worth testing; they differ in more than paths (root also relocates
 uv's Python to /usr/local/share for world-readability).
 
@@ -115,7 +115,7 @@ INSTALLER_PATH=""
 # reachable from main -- so "can a user two releases back still update?" is
 # expressible. --from-main is shorthand for refs/heads/main.
 INSTALL_REF=""
-UPSTREAM_URL="${HERMES_DEV_SANDBOX_UPSTREAM:-https://github.com/NousResearch/hermes-agent.git}"
+UPSTREAM_URL="${HERMES_DEV_SANDBOX_UPSTREAM:-https://github.com/NousResearch/dobbie-agent.git}"
 
 if [ "${1:-}" = install ]; then
   INSTALL_SHORTCUT=true
@@ -266,20 +266,20 @@ if [ -n "$HTTP_ROOT" ]; then
   cp -a "$HTTP_ROOT/." "$SANDBOX_ROOT/root/http/"
 fi
 if [ "$INSTALL_SHORTCUT" = true ]; then
-  mkdir -p "$SANDBOX_ROOT/root/http/hermes-agent.nousresearch.com"
+  mkdir -p "$SANDBOX_ROOT/root/http/dobbie-agent.nousresearch.com"
   if [ -n "$INSTALL_REF" ]; then
     git -C "$UPSTREAM_REPO" show "$UPSTREAM_COMMIT:scripts/install.sh" \
-      > "$SANDBOX_ROOT/root/http/hermes-agent.nousresearch.com/install.sh"
+      > "$SANDBOX_ROOT/root/http/dobbie-agent.nousresearch.com/install.sh"
   else
-    cp -a "$INSTALLER_PATH" "$SANDBOX_ROOT/root/http/hermes-agent.nousresearch.com/install.sh"
+    cp -a "$INSTALLER_PATH" "$SANDBOX_ROOT/root/http/dobbie-agent.nousresearch.com/install.sh"
   fi
   set -- bash -c '
     set +e
-    curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- "$@"
+    curl -fsSL https://dobbie-agent.nousresearch.com/install.sh | bash -s -- "$@"
     install_status=$?
     if [ "$install_status" -eq 0 ] && [ -f /work/promote-main ]; then
       next_main=$(cat /work/promote-main)
-      if git --git-dir=/work/repos/hermes-agent.git update-ref refs/heads/main "$next_main"; then
+      if git --git-dir=/work/repos/dobbie-agent.git update-ref refs/heads/main "$next_main"; then
         rm -f /work/promote-main
         printf "[sandbox] fake main advanced to this folder for update testing\n" >&2
       else
@@ -381,8 +381,8 @@ printf '127.0.0.1 localhost\n' > "$SANDBOX_ROOT/etc/hosts"
 SOURCE_REPO="$GIT_ROOT"
 SOURCE_REF="$COMMIT"
 SNAPSHOT_REPO=""
-FAKE_REPO="$SANDBOX_ROOT/root/repos/hermes-agent.git"
-git -C "$SANDBOX_ROOT/root/repos" init --bare -q hermes-agent.git
+FAKE_REPO="$SANDBOX_ROOT/root/repos/dobbie-agent.git"
+git -C "$SANDBOX_ROOT/root/repos" init --bare -q dobbie-agent.git
 if [ -n "$INSTALL_REF" ]; then
   git --git-dir="$FAKE_REPO" fetch -q --force "$UPSTREAM_REPO" \
     "$UPSTREAM_COMMIT:refs/heads/main"
